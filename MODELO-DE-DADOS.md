@@ -347,7 +347,7 @@ Navegadores autorizados no painel web (login por pareamento).
 **Fluxo:** o navegador pede `POST /auth/pair` e recebe um código de 6 dígitos. O celular mostra "Autorizar *Firefox · Linux*? Código 482913". Se for aprovado, o navegador recebe o token e o guarda num cookie `HttpOnly`. O pedido de pareamento expira em 2 minutos e só fica em memória, não no banco.
 
 ### `settings`
-Chave/valor: `last_export_at`, `reminder_time` (aviso de tarefa sem hora, padrão 09:00), `reminders_checked_at`, `accent` (cor de destaque: `orange` · `emerald` · `cyan` · `violet` · `pink`), `agenda_hidden` (ids dos calendários fora da Hoje, separados por vírgula), `auto_backup_dir` (pasta do backup automático, URI do SAF), `last_auto_backup_at`, `auto_backup_error` etc. `last_export_at` e as três do backup automático são do aparelho: a restauração mantém as daqui em vez de trazer as do backup (`Setting.DEVICE_KEYS`).
+Chave/valor: `last_export_at`, `reminder_time` (aviso de tarefa sem hora, padrão 09:00), `reminders_checked_at`, `accent` (cor de destaque: `orange` · `emerald` · `cyan` · `violet` · `pink`), `agenda_hidden` (ids dos calendários fora da Hoje, separados por vírgula), `auto_backup_dir` (pasta do backup automático, URI do SAF), `last_auto_backup_at`, `auto_backup_error`, `backup_public_key` (chave pública age dos backups cifrados) etc. `last_export_at`, as três do backup automático e a chave pública são do aparelho: a restauração mantém as daqui em vez de trazer as do backup (`Setting.DEVICE_KEYS`).
 
 | Coluna | Tipo |
 | :--- | :--- |

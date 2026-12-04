@@ -20,6 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,7 +115,9 @@ private val TABLE_LABELS = mapOf(
 
 @Composable
 internal fun RestoreDialog(req: RestoreManager.Request, app: PersonalOsApp) {
-    val counts = req.summary.counts
+    val summary = req.summary
+    if (req.encrypted || summary == null) return UnlockDialog(req, app)
+    val counts = summary.counts
     val main = TABLE_LABELS.mapNotNull { (table, label) -> counts[table]?.let { "$it $label" } }
     val total = counts.values.sum()
     AlertDialog(
@@ -120,7 +126,7 @@ internal fun RestoreDialog(req: RestoreManager.Request, app: PersonalOsApp) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Pedido por ${req.browserName}.")
-                req.summary.exportedAt?.let { Text("Backup de ${it.take(16).replace('T', ' ')} (UTC).") }
+                summary.exportedAt?.let { Text("Backup de ${it.take(16).replace('T', ' ')} (UTC).") }
                 Text(if (main.isEmpty()) "$total registros." else main.joinToString(", ") + " ($total registros no total).")
                 Text(
                     "Todos os dados atuais serão substituídos. Uma cópia do banco atual fica guardada no celular.",
@@ -129,6 +135,41 @@ internal fun RestoreDialog(req: RestoreManager.Request, app: PersonalOsApp) {
             }
         },
         confirmButton = { TextButton(onClick = { app.restore.approve(req.id) }) { Text("Restaurar") } },
+        dismissButton = { TextButton(onClick = { app.restore.deny(req.id) }) { Text("Recusar") } },
+    )
+}
+
+/** Backup cifrado: a chave de recuperação é digitada aqui, no celular, nunca no navegador. */
+@Composable
+private fun UnlockDialog(req: RestoreManager.Request, app: PersonalOsApp) {
+    val scope = rememberCoroutineScope()
+    var key by remember(req.id) { mutableStateOf("") }
+    var error by remember(req.id) { mutableStateOf<String?>(null) }
+    var busy by remember(req.id) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Backup criptografado") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${req.browserName} enviou um backup criptografado. Digite a chave de recuperação (AGE-SECRET-KEY-1…) para abrir.")
+                OutlinedTextField(
+                    value = key, onValueChange = { key = it; error = null },
+                    label = { Text("Chave de recuperação") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                    ),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = key.isNotBlank() && !busy, onClick = {
+                busy = true
+                scope.launch { error = app.restore.unlock(req.id, key); busy = false }
+            }) { Text(if (busy) "Abrindo…" else "Abrir") }
+        },
         dismissButton = { TextButton(onClick = { app.restore.deny(req.id) }) { Text("Recusar") } },
     )
 }

@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ fun SettingsScreen(app: PersonalOsApp, nav: Nav) {
     val scope = rememberCoroutineScope()
     val prefs by app.ui.prefs.collectAsStateWithLifecycle()
     val server by ServerService.state.collectAsStateWithLifecycle()
+    var backupKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val board by androidx.compose.runtime.remember { app.habits.observeBoard() }.collectAsStateWithLifecycle(null)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 32.dp)) {
@@ -86,7 +89,8 @@ fun SettingsScreen(app: PersonalOsApp, nav: Nav) {
         }
         item { AgendaCalendarsSection(app) }
         item { BlockSettingsEntry(nav) }
-        item { BackupSection(app) }
+        item { RecoveryKeySection(app, onChanged = { backupKey++ }) }
+        item { key(backupKey) { BackupSection(app) } }
         val habits = board?.habits.orEmpty()
         if (habits.isNotEmpty()) item {
             Column(Modifier.padding(top = 36.dp)) {

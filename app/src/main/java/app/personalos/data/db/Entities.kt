@@ -370,8 +370,11 @@ data class Setting(
         /** Erro do último backup automático; some quando um dá certo. */
         const val AUTO_BACKUP_ERROR = "auto_backup_error"
 
+        /** Chave pública age ("age1…") dos backups cifrados; sem ela, os backups saem sem cifra. */
+        const val BACKUP_PUBLIC_KEY = "backup_public_key"
+
         /** Ajustes deste aparelho: a restauração mantém os daqui em vez de trazer os do backup. */
-        val DEVICE_KEYS = setOf(LAST_EXPORT_AT, AUTO_BACKUP_DIR, LAST_AUTO_BACKUP_AT, AUTO_BACKUP_ERROR)
+        val DEVICE_KEYS = setOf(LAST_EXPORT_AT, AUTO_BACKUP_DIR, LAST_AUTO_BACKUP_AT, AUTO_BACKUP_ERROR, BACKUP_PUBLIC_KEY)
     }
 }
 

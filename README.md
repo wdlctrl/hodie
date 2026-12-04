@@ -47,6 +47,11 @@ O celular é o servidor. Os dados ficam num banco SQLite no aparelho, sem nuvem,
   - o export gera um `.zip` com JSON legível, cópia do SQLite e as capas;
   - a restauração precisa de aprovação no celular e guarda uma cópia do estado atual antes;
   - a cópia automática diária vai para uma pasta que você escolhe e guarda as 7 últimas. Sincronizando essa pasta com o PC (ex.: [Syncthing](https://syncthing.net)), sempre existe uma cópia fora do celular.
+  - com a **chave de recuperação** (Ajustes › segurança), o export e a cópia automática saem cifrados no formato [age](https://age-encryption.org) (`.zip.age`). O celular guarda só a chave pública; a secreta fica com você. No PC, sem o hodie:
+
+    ```sh
+    age -d -i chave.txt hodie-auto-2026-12-04.zip.age > backup.zip
+    ```
 - **Importa de:** Tasks.org, Loop Habit Tracker, OpenReads e Deepr. Pode importar de novo sem duplicar.
 
 <p align="center"><img src="docs/painel-projeto.png" alt="Página de um projeto no painel: contexto, cliente, progresso, passos e nota" width="100%"></p>

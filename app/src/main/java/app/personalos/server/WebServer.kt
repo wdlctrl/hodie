@@ -53,7 +53,7 @@ import java.io.OutputStream
 @Serializable data class PairPollResponse(val status: String)
 @Serializable data class StatusResponse(val app: String, val version: String, val browser: String)
 @Serializable data class ErrorResponse(val error: String)
-@Serializable data class RestoreStartResponse(val id: String, val summary: BackupSummary)
+@Serializable data class RestoreStartResponse(val id: String, val summary: BackupSummary?, val encrypted: Boolean = false)
 @Serializable data class RestorePollResponse(val status: String, val error: String? = null)
 
 class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
@@ -67,7 +67,7 @@ class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
                 pairing = app.pairing,
                 restore = app.restore,
                 exportFileName = { app.exporter.fileName() },
-                writeExport = { app.exporter.writeZip(it) },
+                writeExport = { app.exporter.writeBackup(it) },
                 readAsset = { path -> readAsset(app.assets, path) },
                 data = PanelData(
                     app.tasks, app.inbox, TasksOrgImporter(app.db),
@@ -177,7 +177,7 @@ internal fun Application.panelModule(
                     } catch (e: IllegalStateException) {
                         return@post call.respond(HttpStatusCode.Conflict, ErrorResponse(e.message.orEmpty()))
                     }
-                    call.respond(RestoreStartResponse(req.id, req.summary))
+                    call.respond(RestoreStartResponse(req.id, req.summary, req.encrypted))
                 }
                 get("/restore/{id}") {
                     val req = restore.poll(call.parameters["id"].orEmpty())

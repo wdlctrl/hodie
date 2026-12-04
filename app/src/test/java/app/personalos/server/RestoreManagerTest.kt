@@ -65,6 +65,34 @@ class RestoreManagerTest {
     }
 
     @Test
+    fun `backup cifrado só segue depois da chave certa no celular`() = runTest {
+        val k = app.personalos.export.BackupCrypto.generate()
+        val m = manager()
+        val req = m.submit("Firefox") { f ->
+            app.personalos.export.BackupCrypto.encrypt(f.outputStream(), k.publicKey).use { it.write("ok".toByteArray()) }
+        }
+        assertTrue(req.encrypted)
+        assertNull(req.summary)
+        m.approve(req.id) // trancado: aprovar não faz nada
+        advanceUntilIdle()
+        assertEquals(RestoreManager.Status.PENDING, m.poll(req.id)?.status)
+
+        val error = m.unlock(req.id, app.personalos.export.BackupCrypto.generate().secretKey)
+        assertTrue(error!!.contains("não abre"))
+        assertTrue(m.pending.value!!.encrypted)
+
+        assertNull(m.unlock(req.id, k.secretKey))
+        val open = m.pending.value!!
+        assertFalse(open.encrypted)
+        assertEquals(2, open.summary!!.counts["tasks"])
+        m.approve(req.id)
+        advanceUntilIdle()
+        assertEquals(RestoreManager.Status.DONE, m.poll(req.id)?.status)
+        assertEquals(listOf("ok"), restorer.applied)
+        assertTrue(uploads().isEmpty())
+    }
+
+    @Test
     fun `recusado não restaura`() = runTest {
         val m = manager()
         val req = m.submit("Firefox") { it.writeText("ok") }

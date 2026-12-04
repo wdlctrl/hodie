@@ -20,6 +20,7 @@ class AutoBackupTest {
     private val t = TestDb()
     private val dir: File = java.nio.file.Files.createTempDirectory("auto").toFile()
     private var fail = false
+    private var cipher = false
     private var writes = 0
 
     private class Dir(val dir: File) : BackupFolder {
@@ -32,7 +33,7 @@ class AutoBackupTest {
     private val backup = AutoBackup(
         t.db, folderOf = { Dir(dir) },
         write = { out -> writes++; out.write("zip".toByteArray()); if (fail) error("disco cheio") },
-        zone = { t.zone }, now = { t.now },
+        encrypted = { cipher }, zone = { t.zone }, now = { t.now },
     )
 
     @After fun close() { t.close(); dir.deleteRecursively() }
@@ -85,6 +86,18 @@ class AutoBackupTest {
 
         s = backup.setFolder(null)
         assertNull(s.folder)
+        Unit
+    }
+
+    @Test fun cifrado_muda_o_nome_e_fica_um_por_dia(): Unit = io {
+        backup.setFolder("content://pasta")
+        cipher = true
+        val s = backup.run(force = true)
+        assertTrue(s.encrypted)
+        assertEquals(listOf("hodie-auto-2026-12-03.zip.age"), dir.list()!!.toList()) // a sem cifra de hoje saiu
+        t.now += 86_400_000
+        backup.run()
+        assertEquals(2, backup.status().copies)
         Unit
     }
 

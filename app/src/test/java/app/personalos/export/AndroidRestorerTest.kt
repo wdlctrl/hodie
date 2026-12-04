@@ -91,6 +91,27 @@ class AndroidRestorerTest {
     }
 
     @Test
+    fun `export cifrado volta com a chave e a chave do aparelho fica`() {
+        seed()
+        val k = BackupCrypto.generate()
+        io { app.exporter.setKey(k.publicKey) }
+        try {
+            assertTrue(app.exporter.fileName().endsWith(".zip.age"))
+            val enc = File(app.cacheDir, "backup.zip.age").also { f -> f.outputStream().use { io { app.exporter.writeBackup(it) } } }
+            assertTrue(BackupCrypto.isEncrypted(enc))
+            w.execSQL("DELETE FROM tasks")
+
+            val plain = File(app.cacheDir, "aberto.zip")
+            BackupCrypto.decrypt(enc, plain, k.secretKey)
+            io { restorer.apply(plain) }
+            assertEquals(listOf("Comprar pão", "Integral"), titles())
+            assertEquals(k.publicKey, io { app.db.settings().get("backup_public_key") })
+        } finally {
+            io { app.exporter.setKey(null) }
+        }
+    }
+
+    @Test
     fun `ajustes do aparelho ficam os daqui`() {
         w.execSQL("INSERT INTO settings(`key`, value) VALUES ('auto_backup_dir', 'pasta-antiga'), ('accent', 'pink')")
         val zip = export()

@@ -413,6 +413,8 @@ export type BackupStatus = {
   error: string | null
   copies: number | null
   keep: number
+  /** Export e cópia automática saem cifrados (.zip.age) com a chave de recuperação. */
+  encrypted: boolean
 }
 
 export const api = {
@@ -430,7 +432,7 @@ export const api = {
   backupRun: () => send<BackupStatus>('POST', '/api/backup/run'),
   restoreStart: (file: File) =>
     fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }).then((r) =>
-      json<{ id: string; summary: BackupSummary }>(r),
+      json<{ id: string; summary: BackupSummary | null; encrypted: boolean }>(r),
     ),
   restorePoll: (id: string) =>
     fetch(`/api/restore/${encodeURIComponent(id)}`).then((r) =>

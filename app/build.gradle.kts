@@ -79,6 +79,8 @@ dependencies {
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.serialization.json)
     implementation(libs.kotlinx.serialization.json)
+    // Backups criptografados no formato age (abre no PC com `age -d`).
+    implementation(libs.kage)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

@@ -70,6 +70,7 @@ class PersonalOsApp : Application() {
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { ui.load(); agenda.load() }
         pairing = PairingManager(db.pairedBrowsers())
         exporter = Exporter(this, db)
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { exporter.loadKey() }
         restore = RestoreManager(
             restorer = AndroidRestorer(this, db, exporter),
             workDir = File(cacheDir, "restore"),
@@ -78,7 +79,8 @@ class PersonalOsApp : Application() {
         reminders = Reminders(this, db)
         backup = app.personalos.export.AutoBackup(
             db, folderOf = { app.personalos.export.SafFolder(this, it) },
-            write = { exporter.writeZip(it, markExported = false) },
+            write = { exporter.writeBackup(it, markExported = false) },
+            encrypted = { exporter.publicKey != null },
         )
         tasks = TaskRepository(db, onChanged = { appScope.launch { reminders.check() } })
         blocks = app.personalos.data.blocks.BlockRepository(db, agenda, tasks)

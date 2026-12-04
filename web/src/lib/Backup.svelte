@@ -7,7 +7,7 @@
   type Restore =
     | { kind: 'idle'; note?: string }
     | { kind: 'uploading' }
-    | { kind: 'waiting'; summary: BackupSummary }
+    | { kind: 'waiting'; summary: BackupSummary | null }
     | { kind: 'running' }
     | { kind: 'done' }
 
@@ -143,7 +143,7 @@
 
     <section>
       <h3>Exportar</h3>
-      <p class="muted">Baixa todos os dados (JSON + SQLite + capas) num .zip.</p>
+      <p class="muted">Baixa todos os dados (JSON + SQLite + capas) num .zip{auto?.encrypted ? ', cifrado com a chave de recuperação (.zip.age)' : ''}.</p>
       <a class="button" href={api.exportUrl} download onclick={() => setTimeout(() => api.backup().then((b) => (auto = b)).catch(() => {}), 3000)}>Exportar</a>
       {#if auto}<p class="muted small">{auto.lastExportAt ? `Último export: ${backupWhen(auto.lastExportAt)}.` : 'Nenhum export ainda.'}</p>{/if}
     </section>
@@ -155,7 +155,7 @@
       {:else if !auto.folder}
         <p class="muted">Desligada. Para ligar, escolha a pasta no celular, em Ajustes › backup. Uma cópia por dia, guardando as {auto.keep} últimas; com a pasta sincronizada com o PC (ex.: Syncthing), sempre existe uma cópia fora do celular.</p>
       {:else}
-        <p>Pasta <strong>{auto.folder}</strong>{auto.copies !== null ? ` · ${auto.copies} de ${auto.keep} guardadas` : ''}.</p>
+        <p>Pasta <strong>{auto.folder}</strong>{auto.copies !== null ? ` · ${auto.copies} de ${auto.keep} guardadas` : ''}{auto.encrypted ? ' · cifrada' : ''}.</p>
         <p class="muted">{auto.lastAutoAt ? `Última: ${backupWhen(auto.lastAutoAt)}.` : 'Nenhuma ainda.'} Uma por dia, de madrugada (ou quando o app abrir, se passou).</p>
         {#if auto.error}<p class="error" role="alert">Falhou: {auto.error}</p>{/if}
         <button class="button" disabled={autoBusy} onclick={runAuto}>{autoBusy ? 'Copiando…' : 'Fazer agora'}</button>
@@ -165,17 +165,22 @@
 
     <section>
       <h3>Restaurar</h3>
-      <p class="muted">Substitui todos os dados pelos de um .zip exportado. Precisa de aprovação no celular.</p>
+      <p class="muted">Substitui todos os dados pelos de um .zip (ou .zip.age) exportado. Precisa de aprovação no celular; num backup cifrado, a chave de recuperação é digitada lá.</p>
       {#if restore.kind === 'idle'}
         {#if restore.note}<p role="alert">{restore.note}</p>{/if}
         <label class="button">Escolher backup…
-          <input type="file" accept=".zip,application/zip" hidden onchange={(e) => restoreFrom(e.currentTarget)} />
+          <input type="file" accept=".zip,.age,application/zip" hidden onchange={(e) => restoreFrom(e.currentTarget)} />
         </label>
       {:else if restore.kind === 'uploading'}
         <p class="muted">Enviando e conferindo o arquivo…</p>
       {:else if restore.kind === 'waiting'}
-        <p>Backup{restore.summary.exportedAt ? ` de ${restore.summary.exportedAt.slice(0, 16).replace('T', ' ')} (UTC)` : ''} com {total(restore.summary)} registros.</p>
-        <p class="muted">Confirme no celular… (expira em 5 minutos)</p>
+        {#if restore.summary}
+          <p>Backup{restore.summary.exportedAt ? ` de ${restore.summary.exportedAt.slice(0, 16).replace('T', ' ')} (UTC)` : ''} com {total(restore.summary)} registros.</p>
+          <p class="muted">Confirme no celular… (expira em 5 minutos)</p>
+        {:else}
+          <p>Backup criptografado.</p>
+          <p class="muted">Digite a chave de recuperação no celular e confirme lá… (expira em 5 minutos). A chave nunca passa pelo navegador.</p>
+        {/if}
       {:else if restore.kind === 'running'}
         <p class="muted">Restaurando…</p>
       {:else}

@@ -35,6 +35,8 @@ data class BackupStatus(
     val error: String? = null,
     /** Cópias automáticas na pasta (null se não deu para ler). */
     val copies: Int? = null,
+    /** Backups (export e automático) saem cifrados com a chave de recuperação. */
+    val encrypted: Boolean = false,
     val keep: Int = AutoBackup.KEEP,
 )
 
@@ -47,6 +49,8 @@ class AutoBackup(
     private val db: AppDatabase,
     private val folderOf: (String) -> BackupFolder,
     private val write: suspend (OutputStream) -> Unit,
+    /** Se o backup sai cifrado (muda o nome do arquivo para .zip.age). */
+    private val encrypted: () -> Boolean = { false },
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -62,6 +66,7 @@ class AutoBackup(
             lastExportAt = s.get(Setting.LAST_EXPORT_AT)?.toLongOrNull(),
             error = s.get(Setting.AUTO_BACKUP_ERROR),
             copies = folder?.let { f -> runCatching { f.names().count(::isOurs) }.getOrNull() },
+            encrypted = encrypted(),
         )
     }
 
@@ -86,10 +91,13 @@ class AutoBackup(
                 val last = s.get(Setting.LAST_AUTO_BACKUP_AT)?.toLongOrNull()
                 val at = now()
                 if (!force && !isDue(last, at, zone())) return@withContext
-                val name = fileName(Instant.ofEpochMilli(at).atZone(zone()).toLocalDate())
+                val day = Instant.ofEpochMilli(at).atZone(zone()).toLocalDate()
+                val name = fileName(day, encrypted())
                 var folder: BackupFolder? = null
                 try {
                     folder = folderOf(dir)
+                    // A de hoje no outro formato (ligou ou desligou a cifra) sai: uma por dia.
+                    fileName(day, !encrypted()).let { other -> if (other in folder.names()) folder.delete(other) }
                     folder.create(name).use { write(it) }
                     s.put(Setting(Setting.LAST_AUTO_BACKUP_AT, at.toString()))
                     s.delete(Setting.AUTO_BACKUP_ERROR)
@@ -107,11 +115,11 @@ class AutoBackup(
     companion object {
         const val KEEP = 7
         const val PREFIX = "hodie-auto-"
-        private val NAME = Regex("""hodie-auto-(\d{4}-\d{2}-\d{2})\.zip""")
+        private val NAME = Regex("""hodie-auto-(\d{4}-\d{2}-\d{2})\.zip(\.age)?""")
         /** Hora da cópia diária: de madrugada, com o celular parado. */
         val RUN_AT: LocalTime = LocalTime.of(3, 30)
 
-        fun fileName(day: LocalDate) = "$PREFIX$day.zip"
+        fun fileName(day: LocalDate, encrypted: Boolean = false) = "$PREFIX$day.zip" + if (encrypted) BackupCrypto.EXTENSION else ""
         fun isOurs(name: String) = NAME.matches(name)
 
         /** Devida quando a última não é de hoje. */

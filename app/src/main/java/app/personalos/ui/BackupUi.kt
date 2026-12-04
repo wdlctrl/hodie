@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.personalos.PersonalOsApp
 import app.personalos.data.db.Setting
+import app.personalos.export.BackupCrypto
 import app.personalos.export.BackupStatus
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -85,6 +86,7 @@ fun BackupSection(app: PersonalOsApp) {
                         s.copies?.let { "$it de ${s.keep} guardadas" },
                     ).joinToString("  ·  ")
                     Text(line, style = mono(11, Pal.faint))
+                    Text(if (s.encrypted) "cifrado (.zip.age)" else "sem cifra: gere a chave de recuperação acima", style = mono(11, if (s.encrypted) Pal.faint else Pal.danger))
                 }
             }
             ConsoleButton(if (s.folder == null) "[escolher pasta]" else "[trocar]", Pal.accentLight) { pick.launch(null) }
@@ -109,5 +111,85 @@ fun BackupSection(app: PersonalOsApp) {
             fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 10.dp),
         )
         s.lastExportAt?.let { Text("último export pelo painel: ${backupWhen(it)}.", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 6.dp)) }
+    }
+}
+
+/**
+ * Ajustes › segurança: a chave de recuperação dos backups (age).
+ * A secreta aparece uma vez; só a pública fica guardada, depois de confirmar que a secreta foi guardada.
+ */
+@Composable
+fun RecoveryKeySection(app: PersonalOsApp, onChanged: () -> Unit = {}) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var current by remember { mutableStateOf(app.exporter.publicKey) }
+    var draft by remember { mutableStateOf<BackupCrypto.KeyPair?>(null) }
+    var check by remember { mutableStateOf("") }
+    var confirmOff by remember { mutableStateOf(false) }
+
+    fun save(key: String?) = scope.launch {
+        app.exporter.setKey(key)
+        current = key
+        draft = null; check = ""; confirmOff = false
+        onChanged()
+    }
+
+    Column(Modifier.padding(top = 36.dp)) {
+        SectionTitle("segurança · chave de recuperação")
+        Hairline(Modifier.padding(top = 6.dp))
+        val d = draft
+        when {
+            d != null -> {
+                Text("guarde esta chave agora (gerenciador de senhas ou papel). ela não fica no celular e não aparece de novo.", fontSize = 13.sp, color = Pal.text, modifier = Modifier.padding(top = 12.dp))
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(d.secretKey.chunked(16).joinToString("\n"), style = mono(14, Pal.accentLight), modifier = Modifier.padding(vertical = 12.dp))
+                }
+                ConsoleButton("[copiar]") {
+                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                    val clip = android.content.ClipData.newPlainText("chave de recuperação", d.secretKey)
+                    // Android 13+: não mostra a chave na prévia da área de transferência.
+                    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                    cm.setPrimaryClip(clip)
+                }
+                Text("para confirmar, digite os 4 últimos caracteres:", fontSize = 13.sp, color = Pal.muted, modifier = Modifier.padding(top = 8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = check, onValueChange = { check = it.take(4).uppercase() }, singleLine = true,
+                    textStyle = mono(16, Pal.text), modifier = Modifier.padding(top = 6.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val ok = check == d.secretKey.takeLast(4)
+                    ConsoleButton("[guardei a chave]", if (ok) Pal.accentLight else Pal.faint) { if (ok) save(d.publicKey) }
+                    ConsoleButton("[cancelar]") { draft = null; check = "" }
+                }
+            }
+            current != null -> {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("backups criptografados", fontSize = 15.sp, color = Pal.text)
+                        Text(current!!.take(12) + "…" + current!!.takeLast(6), style = mono(11, Pal.faint))
+                    }
+                    ConsoleButton("[trocar]") { draft = BackupCrypto.generate() }
+                }
+                if (confirmOff) {
+                    Text("os próximos backups saem sem cifra. os já feitos continuam precisando da chave.", fontSize = 13.sp, color = Pal.danger)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ConsoleButton("[desligar mesmo]", Pal.danger) { save(null) }
+                        ConsoleButton("[cancelar]") { confirmOff = false }
+                    }
+                } else {
+                    ConsoleButton("[desligar]") { confirmOff = true }
+                }
+            }
+            else -> Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("backups sem cifra", fontSize = 15.sp, color = Pal.faint, modifier = Modifier.weight(1f))
+                ConsoleButton("[gerar chave]", Pal.accentLight) { draft = BackupCrypto.generate() }
+            }
+        }
+        Hairline(Modifier.padding(top = 4.dp))
+        Text(
+            "com a chave, o export e a cópia automática saem cifrados (.zip.age, formato age). para restaurar, a chave é digitada aqui no celular. " +
+                "no pc, abre com: age -d -i chave.txt arquivo.zip.age > arquivo.zip. sem a chave, o backup cifrado não volta.",
+            fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }

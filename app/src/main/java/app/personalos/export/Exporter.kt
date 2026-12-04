@@ -32,7 +32,27 @@ class Exporter(private val context: Context, private val db: AppDatabase) {
 
     private val json = Json { prettyPrint = true }
 
-    fun fileName(today: LocalDate = LocalDate.now()) = "personal-os-$today.zip"
+    /** Chave pública age dos backups ([Setting.BACKUP_PUBLIC_KEY]); null = backups sem cifra. */
+    @Volatile var publicKey: String? = null
+        private set
+
+    suspend fun loadKey() { publicKey = db.settings().get(Setting.BACKUP_PUBLIC_KEY) }
+
+    /** Liga a cifra dos backups com [key] (pública), ou desliga com null. */
+    suspend fun setKey(key: String?) {
+        if (key == null) db.settings().delete(Setting.BACKUP_PUBLIC_KEY)
+        else db.settings().put(Setting(Setting.BACKUP_PUBLIC_KEY, BackupCrypto.checkPublic(key)))
+        publicKey = key?.trim()
+    }
+
+    fun fileName(today: LocalDate = LocalDate.now()) =
+        "personal-os-$today.zip" + if (publicKey != null) BackupCrypto.EXTENSION else ""
+
+    /** O export de verdade (painel e backup automático): cifrado quando há chave. */
+    suspend fun writeBackup(out: OutputStream, markExported: Boolean = true) {
+        val key = publicKey
+        writeZip(if (key != null) BackupCrypto.encrypt(out, key) else out, markExported)
+    }
 
     /** Capas dos livros; books.cover_file guarda só o nome do arquivo. */
     val coversDir: File get() = File(context.filesDir, "covers")
