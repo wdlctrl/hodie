@@ -91,7 +91,7 @@ class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
 
     companion object {
         const val DEFAULT_PORT = 8080
-        const val VERSION = "0.1.0"
+        val VERSION: String = app.personalos.BuildConfig.VERSION_NAME
     }
 }
 

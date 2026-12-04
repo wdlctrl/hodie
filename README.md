@@ -91,7 +91,7 @@ O esquema do banco está em [`MODELO-DE-DADOS.md`](MODELO-DE-DADOS.md). As vers�
 
 ## `[ estado ]`
 
-Uso pessoal, em uso diário e em desenvolvimento. A interface está em português. Ainda não tem build de release nem está em loja.
+Uso pessoal, em uso diário e em desenvolvimento. A interface está em português. O APK assinado de cada versão fica em [Releases](https://github.com/wdlctrl/hodie/releases); o que mudou, no [`CHANGELOG.md`](CHANGELOG.md). Ainda não está em loja.
 
 ## `[ licença ]`
 

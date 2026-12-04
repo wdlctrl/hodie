@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -16,15 +18,37 @@ android {
         applicationId = "app.personalos"
         minSdk = 30 // Android 11: SQLite 3.28+ (VACUUM INTO no export)
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+
+    // Chave de release fora do repositório: `hodie.signing=/caminho/keystore.properties` no
+    // local.properties (storeFile, storePassword, keyAlias, keyPassword). Sem ela, o release sai sem assinatura.
+    fun props(f: File): Properties {
+        val p = Properties()
+        f.inputStream().use { p.load(it) }
+        return p
+    }
+    val localProps = rootProject.file("local.properties")
+    val signingFile = if (localProps.exists()) props(localProps).getProperty("hodie.signing")?.let { file(it) } else null
+    val signingProps: Properties? = if (signingFile != null && signingFile.exists()) props(signingFile) else null
+    signingConfigs {
+        if (signingProps != null) create("release") {
+            storeFile = file(signingProps.getProperty("storeFile"))
+            storePassword = signingProps.getProperty("storePassword")
+            keyAlias = signingProps.getProperty("keyAlias")
+            keyPassword = signingProps.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
+
+    buildFeatures.buildConfig = true
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
