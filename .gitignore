@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+web/node_modules/
+web/dist/
+# painel compilado (gerado por `npm run build` em web/)
+app/src/main/assets/web/
+# exports e dados pessoais nunca entram no repositório
+backups/
+*.zip
+# dados e planejamento pessoais (ficam só na máquina)
+arquivos/
+PLANO.md
+gemini-code-*.md

@@ -1,0 +1,250 @@
+package app.personalos.server
+
+import android.content.res.AssetManager
+import app.personalos.PersonalOsApp
+import app.personalos.data.tasks.BadInput
+import app.personalos.data.books.OpenReadsImporter
+import app.personalos.data.links.DeeprImporter
+import app.personalos.data.habits.LoopImporter
+import app.personalos.data.tasks.TasksOrgImporter
+import app.personalos.export.BackupSummary
+import app.personalos.export.InvalidBackup
+import io.ktor.http.ContentType
+import io.ktor.http.Cookie
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.defaultForFilePath
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.RouteScopedPlugin
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.header
+import io.ktor.server.request.receiveStream
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondOutputStream
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RouteSelector
+import io.ktor.server.routing.RouteSelectorEvaluation
+import io.ktor.server.routing.RoutingResolveContext
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.util.AttributeKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import java.io.File
+import kotlinx.coroutines.launch
+import java.io.FileNotFoundException
+import java.io.OutputStream
+
+@Serializable data class PairStartResponse(val id: String, val code: String, val expiresAt: Long)
+@Serializable data class PairPollResponse(val status: String)
+@Serializable data class StatusResponse(val app: String, val version: String, val browser: String)
+@Serializable data class ErrorResponse(val error: String)
+@Serializable data class RestoreStartResponse(val id: String, val summary: BackupSummary)
+@Serializable data class RestorePollResponse(val status: String, val error: String? = null)
+
+class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
+
+    private var engine: EmbeddedServer<*, *>? = null
+
+    fun start() {
+        if (engine != null) return
+        engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
+            panelModule(
+                pairing = app.pairing,
+                restore = app.restore,
+                exportFileName = { app.exporter.fileName() },
+                writeExport = { app.exporter.writeZip(it) },
+                readAsset = { path -> readAsset(app.assets, path) },
+                data = PanelData(
+                    app.tasks, app.inbox, TasksOrgImporter(app.db),
+                    app.habits, LoopImporter(app.db, onChanged = { app.appScope.launch { app.reminders.check() } }),
+                    File(app.cacheDir, "import"),
+                    app.books, OpenReadsImporter(app.db, app.exporter.coversDir),
+                    app.links, DeeprImporter(app.db, onAdded = app::enrichLinks), app.favicons, app.ui, app.agenda, app.blocks, app.plan, app.backup,
+                ),
+            )
+        }
+            .also { it.start(wait = false) }
+    }
+
+    fun stop() {
+        engine?.stop(gracePeriodMillis = 500, timeoutMillis = 2_000)
+        engine = null
+    }
+
+    private fun readAsset(assets: AssetManager, path: String): ByteArray? =
+        try { assets.open(path).use { it.readBytes() } } catch (_: FileNotFoundException) { null }
+
+    companion object {
+        const val DEFAULT_PORT = 8080
+        const val VERSION = "0.1.0"
+    }
+}
+
+private val BrowserKey = AttributeKey<String>("browser")
+
+/**
+ * Rotas do painel, separadas do [WebServer] para rodar em teste na JVM (sem Android).
+ * [readAsset] recebe o caminho dentro de assets (ex.: "web/index.html").
+ */
+internal fun Application.panelModule(
+    pairing: PairingManager,
+    restore: RestoreManager,
+    exportFileName: () -> String,
+    writeExport: suspend (OutputStream) -> Unit,
+    readAsset: (String) -> ByteArray?,
+    data: PanelData? = null,
+) {
+    install(ContentNegotiation) { json() }
+    install(StatusPages) {
+        exception<BadInput> { call, e ->
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.message.orEmpty()))
+        }
+        exception<BadRequestException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse("Pedido mal formado."))
+        }
+        exception<NoSuchElementException> { call, _ ->
+            call.respond(HttpStatusCode.NotFound, ErrorResponse("Não encontrado."))
+        }
+        exception<Throwable> { call, e ->
+            call.respond(HttpStatusCode.InternalServerError, ErrorResponse(e.message ?: e::class.simpleName.orEmpty()))
+        }
+    }
+
+    val requirePairing = createRouteScopedPlugin("RequirePairing") {
+        onCall { call ->
+            val browser = pairing.authenticate(call.request.cookies[PairingManager.COOKIE])
+            if (browser == null) {
+                call.respond(HttpStatusCode.Unauthorized, ErrorResponse("não pareado"))
+            } else {
+                call.attributes.put(BrowserKey, browser.name)
+            }
+        }
+    }
+
+    routing {
+        route("/api") {
+            // ---- sem login ----
+            post("/auth/pair") {
+                val req = pairing.start(UserAgent.short(call.request.header(HttpHeaders.UserAgent)))
+                    ?: return@post call.respond(HttpStatusCode.TooManyRequests, ErrorResponse("muitos pedidos pendentes"))
+                call.respond(PairStartResponse(req.id, req.code, req.expiresAt))
+            }
+            get("/auth/pair/{id}") {
+                val (status, token) = pairing.poll(call.parameters["id"].orEmpty())
+                if (token != null) call.response.cookies.append(sessionCookie(token))
+                call.respond(PairPollResponse(status.name.lowercase()))
+            }
+
+            // ---- com login ----
+            // Precisa ser um nó filho próprio: route("") devolve o próprio /api, e o plugin
+            // instalado nele bloquearia também as rotas de pareamento acima.
+            paired(requirePairing) {
+                get("/status") {
+                    call.respond(StatusResponse("personal-os", WebServer.VERSION, call.attributes[BrowserKey]))
+                }
+                get("/export") {
+                    call.response.header(
+                        HttpHeaders.ContentDisposition,
+                        "attachment; filename=\"${exportFileName()}\"",
+                    )
+                    call.respondOutputStream(ContentType.Application.Zip) {
+                        withContext(Dispatchers.IO) { writeExport(this@respondOutputStream) }
+                    }
+                }
+                post("/restore") {
+                    val browser = call.attributes[BrowserKey]
+                    val req = try {
+                        restore.submit(browser) { file ->
+                            withContext(Dispatchers.IO) { receiveLimited(call, file, MAX_UPLOAD_BYTES) }
+                        }
+                    } catch (e: InvalidBackup) {
+                        return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.message.orEmpty()))
+                    } catch (e: IllegalStateException) {
+                        return@post call.respond(HttpStatusCode.Conflict, ErrorResponse(e.message.orEmpty()))
+                    }
+                    call.respond(RestoreStartResponse(req.id, req.summary))
+                }
+                get("/restore/{id}") {
+                    val req = restore.poll(call.parameters["id"].orEmpty())
+                        ?: return@get call.respond(RestorePollResponse("expired"))
+                    call.respond(RestorePollResponse(req.status.name.lowercase(), req.error))
+                }
+                if (data != null) dataRoutes(data)
+            }
+        }
+
+        // Painel (SPA compilada em assets/web). Rota desconhecida → index.html.
+        get("/{path...}") { serveAsset(call, readAsset) }
+    }
+}
+
+private const val MAX_UPLOAD_BYTES = 1_000_000_000L
+
+private suspend fun receiveLimited(call: ApplicationCall, file: File, limit: Long) {
+    call.receiveStream().use { input ->
+        file.outputStream().use { out ->
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                total += n
+                if (total > limit) throw InvalidBackup("O arquivo passa de ${limit / 1_000_000} MB.")
+                out.write(buffer, 0, n)
+            }
+        }
+    }
+}
+
+/** Nó transparente (não consome caminho) onde o login é exigido, como o authenticate {} do Ktor. */
+private object PairedSelector : RouteSelector() {
+    override suspend fun evaluate(context: RoutingResolveContext, segmentIndex: Int) =
+        RouteSelectorEvaluation.Transparent
+    override fun toString() = "(pareado)"
+}
+
+private fun Route.paired(plugin: RouteScopedPlugin<Unit>, build: Route.() -> Unit): Route =
+    createChild(PairedSelector).apply {
+        install(plugin)
+        build()
+    }
+
+private suspend fun serveAsset(call: ApplicationCall, readAsset: (String) -> ByteArray?) {
+    val path = call.parameters.getAll("path").orEmpty().joinToString("/")
+    if (path.split('/').any { it == ".." }) return call.respond(HttpStatusCode.BadRequest)
+    val requested = path.ifEmpty { "index.html" }
+    val (served, bytes) = withContext(Dispatchers.IO) {
+        readAsset("web/$requested")?.let { requested to it }
+            ?: readAsset("web/index.html")?.let { "index.html" to it }
+    } ?: return call.respond(HttpStatusCode.NotFound, "Painel não empacotado: rode `npm run build` em web/.")
+    // Arquivos com hash no nome (Vite) podem ficar em cache; index.html nunca.
+    call.response.header(
+        HttpHeaders.CacheControl,
+        if (served.startsWith("assets/")) "public, max-age=31536000, immutable" else "no-cache",
+    )
+    call.respondBytes(bytes, ContentType.defaultForFilePath(served))
+}
+
+private fun sessionCookie(token: String) = Cookie(
+    name = PairingManager.COOKIE,
+    value = token,
+    httpOnly = true,
+    path = "/",
+    maxAge = 400 * 24 * 3600, // máximo aceito pelos navegadores; a revogação é pelo app
+    extensions = mapOf("SameSite" to "Strict"),
+)

@@ -1,0 +1,168 @@
+package app.personalos.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.personalos.PersonalOsApp
+import app.personalos.server.Network
+import app.personalos.server.RestoreManager
+import app.personalos.server.ServerService
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun ServerScreen(app: PersonalOsApp, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state by ServerService.state.collectAsStateWithLifecycle()
+    val browsers by app.db.pairedBrowsers().observeActive().collectAsStateWithLifecycle(emptyList())
+    val running = state is ServerService.State.Running
+
+    Column(
+        Modifier.padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ Voltar") }
+            Text("Painel e backup", style = MaterialTheme.typography.headlineSmall)
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Painel web", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = running,
+                        onCheckedChange = { on -> if (on) ServerService.start(context) else ServerService.stop(context) },
+                    )
+                }
+                when (val s = state) {
+                    is ServerService.State.Running -> {
+                        val ip = Network.localIpv4()
+                        SelectionContainer {
+                            Text(
+                                if (ip != null) "http://$ip:${s.port}" else "Sem Wi-Fi: conecte o celular à rede",
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                        }
+                        Text("Abra esse endereço no navegador do PC.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    is ServerService.State.Failed -> Text("Falhou: ${s.message}", color = MaterialTheme.colorScheme.error)
+                    ServerService.State.Stopped -> Text("Desligado", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        Text("Navegadores pareados", style = MaterialTheme.typography.titleMedium)
+        if (browsers.isEmpty()) {
+            Text("Nenhum ainda.", style = MaterialTheme.typography.bodySmall)
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            items(browsers, key = { it.id }) { b ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name)
+                        Text(
+                            "visto por último: " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                .format(Date(b.lastSeenAt)),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    TextButton(onClick = {
+                        scope.launch { app.db.pairedBrowsers().revoke(b.id, System.currentTimeMillis()) }
+                    }) { Text("Revogar") }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+private val TABLE_LABELS = mapOf(
+    "tasks" to "tarefas", "habits" to "hábitos", "habit_checks" to "marcações de hábito",
+    "books" to "livros", "links" to "links", "workouts" to "treinos", "captures" to "capturas",
+)
+
+@Composable
+internal fun RestoreDialog(req: RestoreManager.Request, app: PersonalOsApp) {
+    val counts = req.summary.counts
+    val main = TABLE_LABELS.mapNotNull { (table, label) -> counts[table]?.let { "$it $label" } }
+    val total = counts.values.sum()
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Restaurar backup?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Pedido por ${req.browserName}.")
+                req.summary.exportedAt?.let { Text("Backup de ${it.take(16).replace('T', ' ')} (UTC).") }
+                Text(if (main.isEmpty()) "$total registros." else main.joinToString(", ") + " ($total registros no total).")
+                Text(
+                    "Todos os dados atuais serão substituídos. Uma cópia do banco atual fica guardada no celular.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { app.restore.approve(req.id) }) { Text("Restaurar") } },
+        dismissButton = { TextButton(onClick = { app.restore.deny(req.id) }) { Text("Recusar") } },
+    )
+}
+
+/** Pedidos do painel que precisam do celular; aparecem por cima de qualquer tela. */
+@Composable
+fun PanelRequests(app: PersonalOsApp) {
+    val scope = rememberCoroutineScope()
+    val pending by app.pairing.pending.collectAsStateWithLifecycle()
+    val restoreRequest by app.restore.pending.collectAsStateWithLifecycle()
+    pending.firstOrNull()?.let { req ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Autorizar ${req.browserName}?") },
+            text = {
+                Column {
+                    Text("Confira se o código é o mesmo que aparece no navegador:")
+                    Text(
+                        req.code.chunked(3).joinToString(" "),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { scope.launch { app.pairing.approve(req.id) } }) { Text("Autorizar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { app.pairing.deny(req.id) }) { Text("Recusar") }
+            },
+        )
+    }
+
+    // Só depois do pareamento, para nunca empilhar dois diálogos.
+    if (pending.isEmpty()) restoreRequest?.let { req -> RestoreDialog(req, app) }
+}

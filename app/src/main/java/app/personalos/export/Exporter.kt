@@ -1,0 +1,112 @@
+package app.personalos.export
+
+import android.content.Context
+import android.database.Cursor
+import app.personalos.data.db.AppDatabase
+import app.personalos.data.db.Setting
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.OutputStream
+import java.time.Instant
+import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/**
+ * Export completo (PLANO.md 2.4): um .zip com
+ * - personal-os.json   todas as tabelas, legível, com schema_version
+ * - personal-os.sqlite cópia consistente do banco (VACUUM INTO)
+ * - covers/<arquivo>    capas dos livros (books.cover_file)
+ *
+ * O JSON é gerado lendo sqlite_master, então tabela nova entra no export sem mexer aqui.
+ * paired_browsers fica de fora (hashes de token não devem sair do celular).
+ */
+class Exporter(private val context: Context, private val db: AppDatabase) {
+
+    private val json = Json { prettyPrint = true }
+
+    fun fileName(today: LocalDate = LocalDate.now()) = "personal-os-$today.zip"
+
+    /** Capas dos livros; books.cover_file guarda só o nome do arquivo. */
+    val coversDir: File get() = File(context.filesDir, "covers")
+
+    /** [markExported] = false para cópias internas (ex.: antes de restaurar), que não contam como backup feito. */
+    suspend fun writeZip(out: OutputStream, markExported: Boolean = true) {
+        val sqlite = snapshotSqlite()
+        try {
+            ZipOutputStream(out.buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry("personal-os.json"))
+                zip.write(json.encodeToString(JsonObject.serializer(), dumpJson()).toByteArray())
+                zip.closeEntry()
+
+                zip.putNextEntry(ZipEntry("personal-os.sqlite"))
+                sqlite.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+
+                coversDir.listFiles().orEmpty().filter { it.isFile && isSafeCoverName(it.name) }.sortedBy { it.name }.forEach { f ->
+                    zip.putNextEntry(ZipEntry(COVERS_PREFIX + f.name))
+                    f.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        } finally {
+            sqlite.delete()
+        }
+        if (markExported) db.settings().put(Setting(Setting.LAST_EXPORT_AT, System.currentTimeMillis().toString()))
+    }
+
+    private fun snapshotSqlite(): File =
+        File(context.cacheDir, "export-${System.nanoTime()}.sqlite").also(::snapshotTo)
+
+    /** Cópia consistente do banco em [target] (que não pode existir). Usada também antes de restaurar. */
+    fun snapshotTo(target: File) {
+        // Caminho vem dos diretórios do app; VACUUM não aceita bind em todas as versões.
+        db.openHelper.writableDatabase.execSQL("VACUUM INTO '${target.absolutePath.replace("'", "''")}'")
+    }
+
+    private fun dumpJson(): JsonObject {
+        val sql = db.openHelper.readableDatabase
+        val version = sql.version
+        val tables = sql.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }.filter { it !in AppDatabase.EXPORT_EXCLUDED }
+
+        return buildJsonObject {
+            put("app", "personal-os")
+            put("schema_version", version)
+            put("exported_at", Instant.now().toString())
+            put("tables", JsonObject(tables.associateWith { table ->
+                sql.query("SELECT * FROM `$table`").use { c -> JsonArray(rows(c)) }
+            }))
+        }
+    }
+
+    private fun rows(c: Cursor): List<JsonElement> = buildList {
+        while (c.moveToNext()) {
+            add(JsonObject((0 until c.columnCount).associate { i ->
+                c.getColumnName(i) to when (c.getType(i)) {
+                    Cursor.FIELD_TYPE_NULL -> JsonNull
+                    Cursor.FIELD_TYPE_INTEGER -> JsonPrimitive(c.getLong(i))
+                    Cursor.FIELD_TYPE_FLOAT -> JsonPrimitive(c.getDouble(i))
+                    Cursor.FIELD_TYPE_BLOB -> JsonPrimitive(java.util.Base64.getEncoder().encodeToString(c.getBlob(i)))
+                    else -> JsonPrimitive(c.getString(i))
+                }
+            }))
+        }
+    }
+
+    companion object {
+        const val COVERS_PREFIX = "covers/"
+        private val SAFE_NAME = Regex("[A-Za-z0-9._-]{1,100}")
+
+        /** Só nome simples: nada de "/" ou "..", para o zip não escrever fora da pasta. */
+        fun isSafeCoverName(name: String) = SAFE_NAME.matches(name) && name != "." && name != ".."
+    }
+}

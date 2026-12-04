@@ -1,0 +1,16 @@
+<resources>
+    <style name="Theme.PersonalOs" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF111111</item>
+    </style>
+
+    <!-- "Compartilhar": tela transparente, só a faixa aparece por cima do app de origem. -->
+    <style name="Theme.PersonalOs.Share" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,216 @@
+package app.personalos.server
+
+import app.personalos.data.books.OpenReadsImporter
+import app.personalos.data.habits.LoopImporter
+import app.personalos.data.links.DeeprImporter
+import app.personalos.data.links.FaviconStore
+import app.personalos.data.inbox.InboxService
+import app.personalos.data.tasks.TasksOrgImporter
+import app.personalos.data.tasks.TestDb
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class DataRoutesTest {
+    private val t = TestDb()
+    private val pairing = PairingManager(t.db.pairedBrowsers())
+
+    @After fun close() = t.close()
+
+    private fun test(block: suspend ApplicationTestBuilder.(cookie: String) -> Unit) = testApplication {
+        application {
+            panelModule(
+                pairing = pairing,
+                restore = RestoreManager(NoRestore, File("build/tmp"), CoroutineScope(Dispatchers.Unconfined)),
+                exportFileName = { "x.zip" },
+                writeExport = {},
+                readAsset = { null },
+                data = PanelData(
+                    t.tasks, InboxService(t.db, t.tasks, now = { t.now }), TasksOrgImporter(t.db, now = { t.now }, zone = t.zone),
+                    t.habits, LoopImporter(t.db, now = { t.now }), File("build/tmp/import"),
+                    t.books, OpenReadsImporter(t.db, t.coversDir, now = { t.now }, zone = { t.zone }),
+                    t.links, DeeprImporter(t.db, now = { t.now }, zone = { t.zone }), FaviconStore(File(t.coversDir, "favicons")),
+                ),
+            )
+        }
+        val id = obj(client.post("/api/auth/pair").bodyAsText())["id"]!!.jsonPrimitive.content
+        pairing.approve(id)
+        val set = client.get("/api/auth/pair/$id").headers[HttpHeaders.SetCookie]!!
+        block("${PairingManager.COOKIE}=" + set.substringAfter("${PairingManager.COOKIE}=").substringBefore(';'))
+    }
+
+    private object NoRestore : app.personalos.export.BackupRestorer {
+        override suspend fun inspect(zip: File) = throw app.personalos.export.InvalidBackup("x")
+        override suspend fun apply(zip: File) {}
+    }
+
+    private fun obj(s: String): JsonObject = Json.parseToJsonElement(s).jsonObject
+    private fun JsonObject.str(k: String) = this[k]!!.jsonPrimitive.content
+
+    @Test fun dados_exigem_login() = test {
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/today").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/inbox") { contentType(ContentType.Application.Json); setBody("""{"text":"x"}""") }.status)
+    }
+
+    @Test fun inbox_hoje_concluir_e_crud() = test { cookie ->
+        val cap = client.post("/api/inbox") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"text":"Pagar luz hoje 16h"}""")
+        }
+        assertEquals(HttpStatusCode.OK, cap.status)
+        val item = obj(cap.bodyAsText())["item"]!!.jsonObject
+        assertEquals("task", item.str("module"))
+        assertEquals("16:00", item.str("dueTime"))
+
+        val today = obj(client.get("/api/today") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        val task = today["today"]!!.jsonArray.single().jsonObject
+        assertEquals("Pagar luz", task.str("title"))
+        val id = task.str("id")
+
+        val done = client.post("/api/tasks/$id/done") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json); setBody("""{"done":true}""")
+        }
+        assertEquals(HttpStatusCode.OK, done.status)
+
+        val created = client.post("/api/tasks") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"title":"Conta de água","dueDate":"2026-12-10","recurrence":"FREQ=MONTHLY;BYMONTHDAY=10","remind":true,"tags":["contas"]}""")
+        }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val newId = obj(created.bodyAsText()).str("id")
+        assertEquals("Todo mês, dia 10", obj(created.bodyAsText()).str("recurrenceLabel"))
+
+        val edited = client.put("/api/tasks/$newId") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json); setBody("""{"title":"Conta de água (Sabesp)"}""")
+        }
+        assertEquals("Conta de água (Sabesp)", obj(edited.bodyAsText()).str("title"))
+        assertEquals(HttpStatusCode.NoContent, client.delete("/api/tasks/$newId") { header(HttpHeaders.Cookie, cookie) }.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/tasks/$newId") { header(HttpHeaders.Cookie, cookie) }.status)
+    }
+
+    @Test fun erros_viram_400_com_mensagem() = test { cookie ->
+        val bad = client.post("/api/tasks") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json); setBody("""{"title":"  "}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, bad.status)
+        assertEquals("A tarefa precisa de um título.", obj(bad.bodyAsText()).str("error"))
+        val junk = client.post("/api/tasks") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json); setBody("{")
+        }
+        assertEquals(HttpStatusCode.BadRequest, junk.status)
+        val imp = client.post("/api/import/tasks-org") { header(HttpHeaders.Cookie, cookie); setBody("{}") }
+        assertEquals(HttpStatusCode.BadRequest, imp.status)
+    }
+
+    @Test fun previa_da_inbox() = test { cookie ->
+        val r = client.get("/api/inbox/preview?text=l%3A%20Duna") { header(HttpHeaders.Cookie, cookie) }
+        assertEquals("book", obj(r.bodyAsText()).str("module"))
+        assertEquals(HttpStatusCode.NoContent, client.get("/api/inbox/preview?text=") { header(HttpHeaders.Cookie, cookie) }.status)
+    }
+
+    @Test fun habitos_marcar_e_hoje() = test { cookie ->
+        val created = client.post("/api/habits") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"name":"Ler 20 min"}""")
+        }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val id = obj(created.bodyAsText()).str("id")
+        val marked = client.put("/api/habits/$id/checks/2026-12-03") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"status":"done"}""")
+        }
+        assertEquals("true", obj(marked.bodyAsText()).str("doneToday"))
+        val today = obj(client.get("/api/today") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(1, today["habits"]!!.jsonArray.size)
+        val future = client.put("/api/habits/$id/checks/2026-12-04") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"status":"done"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, future.status)
+        val detail = obj(client.get("/api/habits/$id") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(1, detail["streaks"]!!.jsonArray.size)
+        val bad = client.post("/api/import/loop") { header(HttpHeaders.Cookie, cookie); setBody("não é sqlite".repeat(20)) }
+        assertEquals(HttpStatusCode.BadRequest, bad.status)
+    }
+
+    @Test fun livros_status_capa_e_hoje() = test { cookie ->
+        val created = client.post("/api/books") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"title":"Livro de exemplo","author":"Autora"}""")
+        }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val id = obj(created.bodyAsText()).str("id")
+        val started = client.post("/api/books/$id/status") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"status":"reading"}""")
+        }
+        assertEquals("2026-12-03", obj(started.bodyAsText()).str("startedDate"))
+        val today = obj(client.get("/api/today") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(1, today["reading"]!!.jsonArray.size)
+
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/$id/cover") { header(HttpHeaders.Cookie, cookie) }.status)
+        val notImage = client.put("/api/books/$id/cover") { header(HttpHeaders.Cookie, cookie); setBody("texto") }
+        assertEquals(HttpStatusCode.BadRequest, notImage.status)
+        val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3)
+        val withCover = client.put("/api/books/$id/cover") { header(HttpHeaders.Cookie, cookie); setBody(jpg) }
+        assertEquals(HttpStatusCode.OK, withCover.status)
+        val img = client.get("/api/books/$id/cover") { header(HttpHeaders.Cookie, cookie) }
+        assertEquals(ContentType.Image.JPEG, img.contentType()?.withoutParameters())
+        assertEquals(jpg.toList(), img.readRawBytes().toList())
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/books/$id/cover").status)
+
+        val shelf = obj(client.get("/api/books") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(1, shelf["reading"]!!.jsonArray.size)
+        val bad = client.post("/api/import/openreads") { header(HttpHeaders.Cookie, cookie); setBody("não é zip") }
+        assertEquals(HttpStatusCode.BadRequest, bad.status)
+    }
+
+    @Test fun links_criar_arquivar_e_hoje() = test { cookie ->
+        val created = client.post("/api/links") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"url":"example.com/post?utm_source=x","tags":["ler"]}""")
+        }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val link = obj(created.bodyAsText())
+        assertEquals("https://example.com/post", link.str("url"))
+        val id = link.str("id")
+        val today = obj(client.get("/api/today") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(1, today["links"]!!.jsonArray.size)
+        val archived = client.post("/api/links/$id/archive") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json)
+            setBody("""{"archived":true}""")
+        }
+        assertEquals("archived", obj(archived.bodyAsText()).str("status"))
+        val board = obj(client.get("/api/links") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(1, board["archived"]!!.jsonArray.size)
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/favicons/example.com") { header(HttpHeaders.Cookie, cookie) }.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/favicons/..%2Fx") { header(HttpHeaders.Cookie, cookie) }.status)
+        val bad = client.post("/api/import/deepr") { header(HttpHeaders.Cookie, cookie); setBody("a,b\n1,2") }
+        assertEquals(HttpStatusCode.BadRequest, bad.status)
+    }
+}

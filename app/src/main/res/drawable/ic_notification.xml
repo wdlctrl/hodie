@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barra de status: o "h" com o ponto, em branco (o sistema pinta). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="-7.3" android:translateY="-5" android:scaleX="0.34" android:scaleY="0.34">
+        <path android:pathData="M36,24 V76 M36,57 C36,48 42,44 49.5,44 C57,44 63,48 63,57 V76" android:strokeColor="#FFFFFFFF" android:strokeWidth="6"
+            android:strokeLineCap="square" android:fillColor="#00000000" />
+        <path android:pathData="M65.5,29 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0" android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>
