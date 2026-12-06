@@ -40,6 +40,7 @@ class BlockRepository(
             tasks = l.overdue + l.today,
             planned = dao.planTasks(a.date).associate { it.taskId to it.start },
             plannedAt = dao.plan(a.date)?.plannedAt,
+            projects = l.projects,
         )
     }
 
@@ -77,8 +78,9 @@ class BlockRepository(
         if (key.isEmpty()) throw BadInput("Nome do bloco vazio.")
         if (input.kind !in BlockRule.KINDS) throw BadInput("Tipo de bloco inválido.")
         val name = input.name.trim().ifEmpty { rawKey.trim() }
-        val work = input.kind == BlockRule.KIND_WORK
-        val tagName = input.tag?.trim()?.removePrefix("#")?.trim()?.takeIf { work && it.isNotEmpty() }
+        // Execução e estudo têm contexto (no estudo, sem tag vale a #estudos).
+        val withTag = input.kind == BlockRule.KIND_WORK || input.kind == BlockRule.KIND_STUDY
+        val tagName = input.tag?.trim()?.removePrefix("#")?.trim()?.takeIf { withTag && it.isNotEmpty() }
         val goals = input.goals.map { g ->
             val n = g.name.trim()
             if (n.isEmpty()) throw BadInput("Meta sem nome.")

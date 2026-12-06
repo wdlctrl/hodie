@@ -11,7 +11,7 @@
 - **Enums:** `TEXT` com os valores listados (mais legível no export JSON do que números).
 - **Origem dos dados importados:** `source` (`tasks_org`, `loop`, `openreads`, `deepr` ou `NULL` se foi criado no app) e `source_id` (o id no app de origem). Há um índice único em `(source, source_id)`, para que reimportar o mesmo arquivo não duplique nada.
 - **Criação e alteração:** `created_at` e `updated_at` em todas as tabelas principais.
-- **Valores derivados não ficam no banco:** streaks, progresso de leitura em % e recordes do Gym são calculados na hora.
+- **Valores derivados não ficam no banco:** streaks e progresso de leitura em % são calculados na hora.
 - **Agenda:** **não tem tabela**. Os eventos vêm do `CalendarContract` do Android em tempo real.
 
 ---
@@ -62,7 +62,7 @@ Na tarefa, a Inbox também lê:
 | position | INTEGER | Ordem manual dentro da lista |
 | created_at, updated_at | INTEGER | |
 | source, source_id | TEXT NULL | |
-| kind | TEXT NULL | v7. `NULL` tarefa · `project` (tem fim, mostra progresso) · `area` (contínua, sem %). Só no primeiro nível |
+| kind | TEXT NULL | v7. `NULL` tarefa · `project` (tem fim, mostra progresso) · `area` (contínua, sem %), só no primeiro nível · `stage` (etapa, filha de um projeto) |
 | client | TEXT NULL | v7. Cliente do projeto; agrupa na lista |
 | later | INTEGER | v7. 0/1: projeto para depois (sai dos ativos, o próximo passo não é sugerido) |
 
@@ -73,6 +73,9 @@ Na tarefa, a Inbox também lê:
 - **Próximo passo:** o primeiro passo aberto, na ordem do projeto. Aparece na Hoje (lista de projetos ativos) e no planejar, em "sem data, do contexto". Os outros passos não são sugeridos.
 - Estudos usam o mesmo modelo: um tópico com fim (retórica) é um projeto; uma área contínua (teologia) é `area`.
 - Na API, editar sem mandar `kind`/`client`/`later` mantém o que está; `kind: "task"` volta a ser tarefa.
+- **Etapas** (06/12/2026): uma etapa é uma filha do projeto com `kind = 'stage'`, só com título. Ela não tem data, não se conclui e não aparece nas listas. Os passos que vêm depois dela, na ordem (`position`), são dela; os de antes da primeira etapa ficam sem etapa. Por isso mudar um passo de etapa é só mudar a ordem. Tirar uma etapa não apaga os passos, que passam para a etapa de cima. Um projeto que volta a ser tarefa perde as etapas.
+- **Ordem** (06/12/2026): passos e etapas sobem e descem um lugar por vez entre os abertos (`POST /api/tasks/{id}/move`). Os passos feitos ficam onde estão.
+- **Material** (06/12/2026): links e livros ligados a um projeto ou área, em `project_links` e `project_books`.
 
 **Lembretes** (decidido em 03/12/2026): não são um módulo; são tarefas com `remind = 1`.
 - O caso de uso é lembrar de pagar contas num dia: tarefa recorrente (ex.: `FREQ=MONTHLY;BYMONTHDAY=10`) com a tag `contas`.
@@ -222,8 +225,8 @@ Como um evento vira bloco, pelo nome. Evento sem regra é rotina.
 | :--- | :--- | :--- |
 | key | TEXT PK | Nome do evento normalizado: minúsculas, sem acento, espaços simples ("Oração  e Planejamento" → `oracao e planejamento`) |
 | name | TEXT | Nome como aparece na agenda |
-| kind | TEXT | `routine` (só na linha do dia) · `work` (execução: tarefas do contexto e metas) · `study` (mostra Lendo) · `plan` (hora de planejar; avisa no início) |
-| tag_id | INTEGER NULL | FK → tags.id (`SET NULL`). Contexto do bloco de execução: as tarefas com esta tag |
+| kind | TEXT | `routine` (só na linha do dia) · `work` (execução: tarefas do contexto e metas) · `study` (mostra Lendo e o próximo passo dos projetos do contexto) · `plan` (hora de planejar; avisa no início) |
+| tag_id | INTEGER NULL | FK → tags.id (`SET NULL`). Contexto do bloco de execução ou de estudo: as tarefas com esta tag. No estudo, sem tag vale a `#estudos` |
 | updated_at | INTEGER | |
 
 ### `block_goals` (v5)
@@ -271,64 +274,21 @@ Metas de contagem de um bloco de execução ("fechar cards", alvo 3).
 
 ---
 
-## Gym
+## Material do projeto (v8)
 
-### `exercises`
+### `project_links`
 | Coluna | Tipo | Notas |
 | :--- | :--- | :--- |
-| id | INTEGER PK | |
-| name | TEXT UNIQUE | |
-| muscle_group | TEXT NULL | |
-| notes | TEXT NULL | |
-| created_at, updated_at | INTEGER | |
-| source, source_id | TEXT NULL | |
+| project_id | INTEGER | PK com link_id. FK → tasks.id (`CASCADE`), um projeto ou área |
+| link_id | INTEGER | FK → links.id (`CASCADE`) |
+| created_at | INTEGER | Ordem em que foi ligado |
 
-### `routines` (fichas A/B/C)
-| Coluna | Tipo | Notas |
-| :--- | :--- | :--- |
-| id | INTEGER PK | |
-| name | TEXT | Ex.: "A — Peito/Tríceps" |
-| position | INTEGER | |
-| archived_at | INTEGER NULL | |
-| created_at, updated_at | INTEGER | |
+### `project_books`
+Igual, com `book_id` (FK → books.id, `CASCADE`).
 
-### `routine_exercises`
-| Coluna | Tipo | Notas |
-| :--- | :--- | :--- |
-| id | INTEGER PK | |
-| routine_id | INTEGER | FK, cascade |
-| exercise_id | INTEGER | FK |
-| position | INTEGER | |
-| target_sets | INTEGER | |
-| target_reps | TEXT | Texto para aceitar faixa: "8-12" |
-| rest_seconds | INTEGER | Usado no cronômetro de descanso automático |
+Apagar o projeto, o link ou o livro desfaz a ligação. Desligar não apaga o link nem o livro. Um endereço novo ligado pelo projeto é salvo em Links.
 
-### `workouts`
-| Coluna | Tipo | Notas |
-| :--- | :--- | :--- |
-| id | INTEGER PK | |
-| routine_id | INTEGER NULL | Ficha usada (`NULL` = treino livre) |
-| started_at | INTEGER | |
-| finished_at | INTEGER NULL | `NULL` = treino em andamento (sobrevive se o app fechar) |
-| notes | TEXT NULL | |
-| source, source_id | TEXT NULL | |
-
-### `workout_sets`
-| Coluna | Tipo | Notas |
-| :--- | :--- | :--- |
-| id | INTEGER PK | |
-| workout_id | INTEGER | FK, cascade |
-| exercise_id | INTEGER | FK |
-| position | INTEGER | Ordem no treino |
-| weight_kg | REAL NULL | |
-| reps | INTEGER NULL | |
-| rpe | REAL NULL | Opcional |
-| is_warmup | INTEGER | 0/1 |
-| done_at | INTEGER | Também é usado para disparar o cronômetro de descanso |
-
-"Carga anterior" (a referência de progressão) = a última `workout_sets` do mesmo exercício, consultada na hora.
-
----
+**Gym:** saiu do escopo em 03/12/2026. As tabelas (`exercises`, `routines`, `routine_exercises`, `workouts`, `workout_sets`) foram apagadas na v8.
 
 ## Sistema
 

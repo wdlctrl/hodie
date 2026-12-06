@@ -51,6 +51,34 @@ class BlockBuilderTest {
     )
     private val tags = mapOf(7L to gng, 8L to yt)
 
+    @Test fun estudo_mostra_o_proximo_passo_dos_projetos_do_contexto() {
+        val est = TagView(9, "Estudos")
+        val day = AgendaDay("2026-12-04", true, emptyList(), listOf(ev(1, "Estudo", "20:00", "21:00", "later")))
+        fun step(id: Long, done: Boolean = false, due: String? = null) =
+            TaskView(id = id, title = "P$id", completedAt = if (done) 1 else null, dueDate = due)
+        val projects = listOf(
+            TaskView(id = 100, title = "Retórica", kind = "project", tags = listOf(est), subtasks = listOf(step(1, done = true), step(2), step(3))),
+            TaskView(id = 101, title = "Teologia", kind = "area", tags = listOf(est), later = true, subtasks = listOf(step(4))),
+            TaskView(id = 102, title = "Latim", kind = "area", tags = listOf(est), subtasks = listOf(step(5, due = "2026-12-04"))),
+            TaskView(id = 103, title = "Site", kind = "project", tags = listOf(gng), subtasks = listOf(step(6))),
+        )
+        // Sem tag na regra, o estudo usa a #estudos (sem diferenciar maiúsculas).
+        val d = BlockBuilder.build(
+            day, mapOf("estudo" to rule("estudo", BlockRule.KIND_STUDY)), tags + (9L to est),
+            emptyMap(), emptyList(), emptyList(), projects = projects,
+        )
+        val b = d.blocks.single()
+        assertEquals(est, b.tag)
+        // Só o próximo de cada ativo; o "para depois" não entra, e o com data já vem como tarefa.
+        assertEquals(listOf(2L), b.steps.map { it.id })
+        // Com tag escolhida, vale ela.
+        val d2 = BlockBuilder.build(
+            day, mapOf("estudo" to rule("estudo", BlockRule.KIND_STUDY, 7)), tags + (9L to est),
+            emptyMap(), emptyList(), emptyList(), projects = projects,
+        )
+        assertEquals(listOf(6L), d2.blocks.single().steps.map { it.id })
+    }
+
     @Test fun chave_ignora_acento_caixa_e_espacos() {
         assertEquals("oracao e planejamento do dia", BlockBuilder.key("  Oração  e Planejamento do DIA "))
     }

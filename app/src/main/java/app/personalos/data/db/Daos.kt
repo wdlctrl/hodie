@@ -79,6 +79,12 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE remind = 1 AND completed_at IS NULL AND due_date IS NOT NULL")
     suspend fun withReminder(): List<Task>
 
+    @Query("UPDATE tasks SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
+
+    @Query("DELETE FROM tasks WHERE parent_id = :parentId AND kind = :kind")
+    suspend fun deleteChildren(parentId: Long, kind: String)
+
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM tasks WHERE parent_id IS :parentId")
     suspend fun nextPosition(parentId: Long?): Int
 
@@ -246,4 +252,26 @@ interface BlockDao {
     @Upsert suspend fun putPlanTask(p: PlanTask)
     @Query("DELETE FROM plan_tasks WHERE task_id = :taskId AND date <= :date") suspend fun clearPlanTask(taskId: Long, date: String)
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM plan_tasks WHERE date = :date AND start = :start") suspend fun nextPlanPosition(date: String, start: String): Int
+}
+
+// ---------- Material do projeto ----------
+
+@Dao
+interface MaterialDao {
+    @Query("SELECT * FROM project_links WHERE project_id = :projectId ORDER BY created_at, link_id")
+    suspend fun links(projectId: Long): List<ProjectLink>
+    @Query("SELECT * FROM project_books WHERE project_id = :projectId ORDER BY created_at, book_id")
+    suspend fun books(projectId: Long): List<ProjectBook>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE) suspend fun addLink(row: ProjectLink)
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE) suspend fun addBook(row: ProjectBook)
+    @Query("DELETE FROM project_links WHERE project_id = :projectId AND link_id = :linkId")
+    suspend fun removeLink(projectId: Long, linkId: Long): Int
+    @Query("DELETE FROM project_books WHERE project_id = :projectId AND book_id = :bookId")
+    suspend fun removeBook(projectId: Long, bookId: Long): Int
+
+    @Query("SELECT * FROM project_links WHERE project_id = :projectId ORDER BY created_at, link_id")
+    fun observeLinks(projectId: Long): Flow<List<ProjectLink>>
+    @Query("SELECT * FROM project_books WHERE project_id = :projectId ORDER BY created_at, book_id")
+    fun observeBooks(projectId: Long): Flow<List<ProjectBook>>
 }

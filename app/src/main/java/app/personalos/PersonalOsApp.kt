@@ -38,6 +38,8 @@ class PersonalOsApp : Application() {
         private set
     lateinit var links: LinkRepository
         private set
+    lateinit var material: app.personalos.data.tasks.ProjectMaterial
+        private set
     lateinit var favicons: FaviconStore
         private set
     lateinit var linkEnricher: LinkEnricher
@@ -91,6 +93,7 @@ class PersonalOsApp : Application() {
         favicons = FaviconStore(File(filesDir, "favicons"))
         linkEnricher = LinkEnricher(db, favicons)
         links = LinkRepository(db, onAdded = ::enrichLinks)
+        material = app.personalos.data.tasks.ProjectMaterial(db, links, books)
         inbox = InboxService(db, tasks, onLinkAdded = ::enrichLinks)
         appScope.launch { reminders.check() }
         runBackup()

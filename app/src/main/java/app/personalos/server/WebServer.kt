@@ -75,6 +75,7 @@ class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
                     File(app.cacheDir, "import"),
                     app.books, OpenReadsImporter(app.db, app.exporter.coversDir),
                     app.links, DeeprImporter(app.db, onAdded = app::enrichLinks), app.favicons, app.ui, app.agenda, app.blocks, app.plan, app.backup,
+                    app.material,
                 ),
             )
         }

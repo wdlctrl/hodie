@@ -119,6 +119,10 @@
   {#each blockTasks(b) as t (t.id)}
     <TaskItem task={t} today={lists.date} showTags={false} {onToggle} {onOpen} />
   {/each}
+  {#if b.steps.length}
+    <p class="console pad">próximos passos</p>
+    {#each b.steps as t (t.id)}<TaskItem task={t} today={lists.date} showTags={false} {onToggle} {onOpen} />{/each}
+  {/if}
   {#if b.kind === 'study'}
     <p class="muted small pad">{readingTitles.length ? readingTitles.join('  ·  ') : 'nenhum livro em lendo.'}</p>
   {:else if b.kind === 'work' && !b.goals.length && !b.taskIds.length}
@@ -129,7 +133,7 @@
 {#snippet blockLine(b: DayBlock)}
   {@const sub = blockSub(b)}
   {@const right = blockRight(b)}
-  {@const canOpen = b.kind !== 'routine' && (b.goals.length > 0 || b.taskIds.length > 0)}
+  {@const canOpen = b.kind !== 'routine' && (b.goals.length > 0 || b.taskIds.length > 0 || b.steps.length > 0)}
   {@const isOpen = openBlock === bid(b)}
   <div class="blk {b.kind} {b.state}">
     <button class="blkhead" disabled={!canOpen && b.kind !== 'plan'} aria-expanded={canOpen ? isOpen : undefined}

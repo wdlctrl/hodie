@@ -65,7 +65,10 @@ data class Task(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     val source: String? = null,
     @ColumnInfo(name = "source_id") val sourceId: String? = null,
-    /** v7. null = tarefa · "project" (tem fim, mostra progresso) · "area" (contínua, sem %). Só sem parent_id. */
+    /**
+     * v7. null = tarefa · "project" (tem fim, mostra progresso) · "area" (contínua, sem %), só sem parent_id.
+     * "stage" = etapa: filha de um projeto, só um título. Os passos que vêm depois dela, na ordem, são dela.
+     */
     val kind: String? = null,
     /** v7. Cliente do projeto (agrupa na lista: contexto › cliente › projeto). */
     val client: String? = null,
@@ -75,6 +78,8 @@ data class Task(
     companion object {
         const val KIND_PROJECT = "project"
         const val KIND_AREA = "area"
+        const val KIND_STAGE = "stage"
+        /** Tipos de projeto (primeiro nível). */
         val KINDS = setOf(KIND_PROJECT, KIND_AREA)
     }
 }
@@ -254,89 +259,38 @@ data class LinkTag(
     @ColumnInfo(name = "tag_id") val tagId: Long,
 )
 
-// ---------- Gym ----------
+// ---------- Material do projeto ----------
 
+/** Link ligado a um projeto ou área (material de consulta). Apagar um dos dois desfaz a ligação. */
 @Entity(
-    tableName = "exercises",
-    indices = [Index(value = ["name"], unique = true), Index(value = ["source", "source_id"], unique = true)],
-)
-data class Exercise(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String,
-    @ColumnInfo(name = "muscle_group") val muscleGroup: String? = null,
-    val notes: String? = null,
-    @ColumnInfo(name = "created_at") val createdAt: Long,
-    @ColumnInfo(name = "updated_at") val updatedAt: Long,
-    val source: String? = null,
-    @ColumnInfo(name = "source_id") val sourceId: String? = null,
-)
-
-@Entity(tableName = "routines")
-data class Routine(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String,
-    val position: Int = 0,
-    @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
-    @ColumnInfo(name = "created_at") val createdAt: Long,
-    @ColumnInfo(name = "updated_at") val updatedAt: Long,
-)
-
-@Entity(
-    tableName = "routine_exercises",
+    tableName = "project_links",
+    primaryKeys = ["project_id", "link_id"],
     foreignKeys = [
-        ForeignKey(entity = Routine::class, parentColumns = ["id"], childColumns = ["routine_id"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(entity = Exercise::class, parentColumns = ["id"], childColumns = ["exercise_id"]),
+        ForeignKey(entity = Task::class, parentColumns = ["id"], childColumns = ["project_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Link::class, parentColumns = ["id"], childColumns = ["link_id"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("routine_id"), Index("exercise_id")],
+    indices = [Index("link_id")],
 )
-data class RoutineExercise(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "routine_id") val routineId: Long,
-    @ColumnInfo(name = "exercise_id") val exerciseId: Long,
-    val position: Int = 0,
-    @ColumnInfo(name = "target_sets") val targetSets: Int,
-    /** Texto para aceitar faixa, ex.: "8-12". */
-    @ColumnInfo(name = "target_reps") val targetReps: String,
-    @ColumnInfo(name = "rest_seconds") val restSeconds: Int,
+data class ProjectLink(
+    @ColumnInfo(name = "project_id") val projectId: Long,
+    @ColumnInfo(name = "link_id") val linkId: Long,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/** Livro ligado a um projeto ou área. */
 @Entity(
-    tableName = "workouts",
-    foreignKeys = [ForeignKey(
-        entity = Routine::class, parentColumns = ["id"], childColumns = ["routine_id"],
-        onDelete = ForeignKey.SET_NULL,
-    )],
-    indices = [Index("routine_id"), Index("started_at"), Index(value = ["source", "source_id"], unique = true)],
-)
-data class Workout(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "routine_id") val routineId: Long? = null,
-    @ColumnInfo(name = "started_at") val startedAt: Long,
-    /** Null = treino em andamento. */
-    @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
-    val notes: String? = null,
-    val source: String? = null,
-    @ColumnInfo(name = "source_id") val sourceId: String? = null,
-)
-
-@Entity(
-    tableName = "workout_sets",
+    tableName = "project_books",
+    primaryKeys = ["project_id", "book_id"],
     foreignKeys = [
-        ForeignKey(entity = Workout::class, parentColumns = ["id"], childColumns = ["workout_id"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(entity = Exercise::class, parentColumns = ["id"], childColumns = ["exercise_id"]),
+        ForeignKey(entity = Task::class, parentColumns = ["id"], childColumns = ["project_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Book::class, parentColumns = ["id"], childColumns = ["book_id"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("workout_id"), Index(value = ["exercise_id", "done_at"])],
+    indices = [Index("book_id")],
 )
-data class WorkoutSet(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "workout_id") val workoutId: Long,
-    @ColumnInfo(name = "exercise_id") val exerciseId: Long,
-    val position: Int = 0,
-    @ColumnInfo(name = "weight_kg") val weightKg: Double? = null,
-    val reps: Int? = null,
-    val rpe: Double? = null,
-    @ColumnInfo(name = "is_warmup") val isWarmup: Boolean = false,
-    @ColumnInfo(name = "done_at") val doneAt: Long,
+data class ProjectBook(
+    @ColumnInfo(name = "project_id") val projectId: Long,
+    @ColumnInfo(name = "book_id") val bookId: Long,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
 // ---------- Sistema ----------

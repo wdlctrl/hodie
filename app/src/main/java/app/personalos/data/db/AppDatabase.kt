@@ -25,6 +25,8 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 5, to = 6),
         // v7: projetos (tasks.kind, client, later)
         AutoMigration(from = 6, to = 7),
+        // v8: material do projeto (project_links, project_books); saem as tabelas do Gym.
+        AutoMigration(from = 7, to = 8, spec = AppDatabase.V7toV8::class),
     ],
     entities = [
         Capture::class,
@@ -32,7 +34,7 @@ import androidx.room.migration.AutoMigrationSpec
         Habit::class, HabitCheck::class,
         Book::class, BookTag::class,
         Link::class, LinkTag::class,
-        Exercise::class, Routine::class, RoutineExercise::class, Workout::class, WorkoutSet::class,
+        ProjectLink::class, ProjectBook::class,
         PairedBrowser::class, Setting::class,
         BlockRule::class, BlockGoal::class, GoalProgress::class, DayPlan::class, PlanTask::class,
     ],
@@ -41,6 +43,13 @@ abstract class AppDatabase : RoomDatabase() {
     @DeleteColumn(tableName = "books", columnName = "current_page")
     @DeleteTable(tableName = "reading_sessions")
     class V2toV3 : AutoMigrationSpec
+
+    @DeleteTable(tableName = "workout_sets")
+    @DeleteTable(tableName = "workouts")
+    @DeleteTable(tableName = "routine_exercises")
+    @DeleteTable(tableName = "routines")
+    @DeleteTable(tableName = "exercises")
+    class V7toV8 : AutoMigrationSpec
 
     abstract fun pairedBrowsers(): PairedBrowserDao
     abstract fun settings(): SettingDao
@@ -51,9 +60,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun books(): BookDao
     abstract fun links(): LinkDao
     abstract fun blocks(): BlockDao
+    abstract fun material(): MaterialDao
 
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
         const val FILE_NAME = "personal-os.db"
 
         /** Tabelas que não entram no export JSON (segredos ou metadados internos). */

@@ -6,7 +6,7 @@
   const KINDS: { id: BlockKind; label: string; note: string }[] = [
     { id: 'routine', label: 'rotina', note: 'só aparece na linha do dia, em cinza.' },
     { id: 'work', label: 'execução', note: 'mostra as tarefas do contexto e as metas de contagem.' },
-    { id: 'study', label: 'estudo', note: 'mostra o que você está lendo.' },
+    { id: 'study', label: 'estudo', note: 'mostra o que você está lendo e o próximo passo dos projetos e áreas do contexto.' },
     { id: 'plan', label: 'planejar', note: 'a hora de planejar o dia (o modo planejar vem na próxima etapa).' },
   ]
   const GROUPS: { title: string; kinds: BlockKind[] }[] = [
@@ -36,6 +36,7 @@
   }
 
   function label(r: BlockRuleView): string {
+    if (r.kind === 'study') return `estudo  ·  #${r.tag?.name ?? 'estudos'}`
     if (r.kind !== 'work') return KINDS.find((k) => k.id === r.kind)!.label
     const parts = [r.tag ? `#${r.tag.name}` : null, r.goals.length ? `${r.goals.length} ${r.goals.length === 1 ? 'meta' : 'metas'}` : null].filter(Boolean)
     return parts.length ? parts.join('  ·  ') : 'execução'

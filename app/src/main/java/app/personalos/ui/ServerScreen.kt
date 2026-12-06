@@ -110,7 +110,7 @@ fun ServerScreen(app: PersonalOsApp, onBack: () -> Unit) {
 
 private val TABLE_LABELS = mapOf(
     "tasks" to "tarefas", "habits" to "hábitos", "habit_checks" to "marcações de hábito",
-    "books" to "livros", "links" to "links", "workouts" to "treinos", "captures" to "capturas",
+    "books" to "livros", "links" to "links", "captures" to "capturas",
 )
 
 @Composable

@@ -19,6 +19,10 @@ object Format {
     )
     val PRIORITY = listOf("", "baixa", "média", "alta", "urgente")
 
+    /** Para busca: minúsculas e sem acento ("Retórica" → "retorica"). */
+    fun fold(s: String): String =
+        java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+
     fun ddmm(d: LocalDate) = "%02d/%02d".format(d.dayOfMonth, d.monthValue)
 
     /** "hoje", "amanhã", "sex 04/12", "16/01/2027". */

@@ -59,6 +59,7 @@ class PanelData(
     val blocks: app.personalos.data.blocks.BlockRepository? = null,
     val plan: app.personalos.data.blocks.PlanRepository? = null,
     val backup: app.personalos.export.AutoBackup? = null,
+    val material: app.personalos.data.tasks.ProjectMaterial? = null,
 )
 
 @Serializable data class AgendaCalendars(val permission: Boolean, val calendars: List<app.personalos.data.agenda.CalendarInfo>)
@@ -81,6 +82,7 @@ class PanelData(
 @Serializable data class MoveRequest(val module: String)
 @Serializable data class DoneRequest(val done: Boolean = true)
 @Serializable data class LaterRequest(val later: Boolean = true)
+@Serializable data class MoveStepRequest(val delta: Int)
 
 internal fun Route.dataRoutes(data: PanelData) {
     val tasks = data.tasks
@@ -207,6 +209,32 @@ internal fun Route.dataRoutes(data: PanelData) {
         if (!tasks.delete(call.id())) throw NoSuchElementException()
         call.respond(HttpStatusCode.NoContent)
     }
+    post("/tasks/{id}/move") {
+        if (!tasks.move(call.id(), call.receive<MoveStepRequest>().delta)) throw NoSuchElementException()
+        call.respond(tasks.lists())
+    }
+
+    // ---- Material do projeto ----
+    get("/tasks/{id}/material") {
+        val m = data.material ?: throw NoSuchElementException()
+        call.respond(m.get(call.id()))
+    }
+    post("/tasks/{id}/material/links") {
+        val m = data.material ?: throw NoSuchElementException()
+        call.respond(m.addLink(call.id(), call.receive<app.personalos.data.tasks.MaterialLinkRequest>()))
+    }
+    delete("/tasks/{id}/material/links/{item}") {
+        val m = data.material ?: throw NoSuchElementException()
+        call.respond(m.removeLink(call.id(), call.item()))
+    }
+    post("/tasks/{id}/material/books") {
+        val m = data.material ?: throw NoSuchElementException()
+        call.respond(m.addBook(call.id(), call.receive<app.personalos.data.tasks.MaterialBookRequest>()))
+    }
+    delete("/tasks/{id}/material/books/{item}") {
+        val m = data.material ?: throw NoSuchElementException()
+        call.respond(m.removeBook(call.id(), call.item()))
+    }
 
     // ---- Hábitos ----
     val habits = data.habits
@@ -314,6 +342,9 @@ internal fun Route.dataRoutes(data: PanelData) {
 
 private fun ApplicationCall.id(): Long =
     parameters["id"]?.toLongOrNull() ?: throw BadInput("id inválido")
+
+private fun ApplicationCall.item(): Long =
+    parameters["item"]?.toLongOrNull() ?: throw BadInput("id inválido")
 
 private fun ApplicationCall.date(): String = parameters["date"] ?: throw BadInput("data inválida")
 

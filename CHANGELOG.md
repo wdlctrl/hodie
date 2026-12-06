@@ -1,5 +1,16 @@
 # Changelog
 
+## Ainda não publicado
+
+**Projetos**
+- Etapas: separe os passos de um projeto em fases. Toque numa etapa para mandar os passos novos para ela. A etapa mostra quantos passos já foram feitos.
+- Reordenar: [organizar] sobe e desce passos e etapas. Passar um passo por uma etapa troca a etapa dele. No painel, alt+↑/↓ faz o mesmo.
+- Material: ligue links e livros de consulta a um projeto ou área. Um endereço novo colado ali também é salvo em Links.
+- Bloco de estudo: mostra o próximo passo de cada projeto e área ativa do contexto. Por padrão, o contexto é a #estudos; dá para trocar em Ajustes › blocos.
+
+**Limpeza**
+- Banco v8: saem as tabelas do Gym, que nunca foram usadas. Backups antigos continuam restaurando.
+
 ## 0.3.0 — 04/12/2026
 
 Primeira release pública.

@@ -184,6 +184,7 @@ private fun BlockLine(
     val sub = when {
         mine.isNotEmpty() -> mine.firstOrNull { it.completedAt == null }?.title ?: mine.first().title
         b.goals.isNotEmpty() -> b.goals.joinToString("  ·  ") { "${it.name} ${it.count}/${it.target}" }
+        b.steps.isNotEmpty() -> b.steps.joinToString("  ·  ") { it.title }
         books.isNotEmpty() -> books.joinToString("  ·  ")
         b.state == "now" -> "agora"
         else -> null
@@ -194,7 +195,7 @@ private fun BlockLine(
         b.kind == BlockRule.KIND_PLAN -> "[PLANEJAR]"
         else -> null
     }
-    val canOpen = !routine && (mine.isNotEmpty() || b.goals.isNotEmpty())
+    val canOpen = !routine && (mine.isNotEmpty() || b.goals.isNotEmpty() || b.steps.isNotEmpty())
     val isPlan = b.kind == BlockRule.KIND_PLAN
     Column {
         Row(
@@ -245,6 +246,12 @@ private fun BlockBody(app: PersonalOsApp, nav: Nav, b: DayBlock, tasks: Map<Long
     error?.let { Text(it, color = Pal.danger, fontSize = 13.sp) }
     for (t in b.taskIds.mapNotNull(tasks::get)) {
         TaskRow(t, today, app, showTags = false, onOpen = { nav.push(Screen.TaskForm(t.id)) })
+    }
+    if (b.steps.isNotEmpty()) {
+        Text("PRÓXIMOS PASSOS", style = mono(10, Pal.faint), modifier = Modifier.padding(top = 8.dp))
+        for (s in b.steps) {
+            TaskRow(s, today, app, showTags = false, onOpen = { nav.push(Screen.TaskForm(s.id)) })
+        }
     }
     if (b.kind == BlockRule.KIND_STUDY) {
         val books = reading(app)
@@ -374,6 +381,7 @@ private fun RuleRow(r: BlockRuleView, tags: List<TagView>, expanded: Boolean, on
             r.tag?.let { "#${it.name}" },
             r.goals.size.takeIf { it > 0 }?.let { "$it ${if (it == 1) "meta" else "metas"}" },
         ).joinToString("  ·  ").ifEmpty { "execução" }
+        BlockRule.KIND_STUDY -> "estudo  ·  #${r.tag?.name ?: "estudos"}"
         else -> KIND_LABEL[r.kind].orEmpty()
     }
     Column {
@@ -405,12 +413,20 @@ private fun RuleEditor(r: BlockRuleView, tags: List<TagView>, onSave: (RuleInput
         Text(
             when (r.kind) {
                 BlockRule.KIND_WORK -> "mostra as tarefas do contexto e as metas de contagem."
-                BlockRule.KIND_STUDY -> "mostra o que você está lendo."
+                BlockRule.KIND_STUDY -> "mostra o que você está lendo e o próximo passo dos projetos e áreas do contexto."
                 BlockRule.KIND_PLAN -> "a hora de planejar o dia (o modo planejar vem na próxima etapa)."
                 else -> "só aparece na linha do dia, em cinza."
             },
             fontSize = 12.sp, color = Pal.muted,
         )
+        if (r.kind == BlockRule.KIND_STUDY) {
+            Text("CONTEXTO  ·  SEM ESCOLHA, VALE A #ESTUDOS", style = mono(11), modifier = Modifier.padding(top = 6.dp))
+            ChipFlow {
+                for (t in tags) TagChip(t.name, r.tag?.id == t.id) {
+                    onSave(input.copy(tag = if (r.tag?.id == t.id) null else t.name))
+                }
+            }
+        }
         if (r.kind == BlockRule.KIND_WORK) {
             Text("CONTEXTO  ·  TAREFAS COM ESTA TAG", style = mono(11), modifier = Modifier.padding(top = 6.dp))
             ChipFlow {

@@ -53,7 +53,7 @@
     custom = t.recurrence
     priority = t.priority
     chosen = t.tags.map((x) => x.name)
-    kind = t.kind ?? 'task'
+    kind = t.kind === 'stage' ? 'task' : (t.kind ?? 'task')
     client = t.client ?? ''
     initial = snap()
     titleInput?.focus()

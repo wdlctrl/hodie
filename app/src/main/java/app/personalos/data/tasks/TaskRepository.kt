@@ -34,6 +34,8 @@ data class TaskInput(
     val client: String? = null,
     /** Projeto para depois. null = não muda. */
     val later: Boolean? = null,
+    /** Passo novo: entra no fim desta etapa (em vez do fim do projeto). */
+    val stageId: Long? = null,
 )
 
 @Serializable
@@ -69,31 +71,34 @@ class TaskRepository(
 
     suspend fun create(input: TaskInput): TaskView {
         val clean = validate(input)
+        val stage = clean.kind == Task.KIND_STAGE
         val id = db.withTransaction {
             if (clean.parentId != null) {
                 val parent = dao.get(clean.parentId) ?: throw BadInput("Tarefa mãe não existe.")
                 if (parent.parentId != null) throw BadInput("Subtarefa não pode ter subtarefas.")
-            }
+                if (stage && parent.kind == null) throw BadInput("Etapa só dentro de um projeto.")
+            } else if (stage) throw BadInput("Etapa só dentro de um projeto.")
             val t = now()
             val id = dao.insert(
                 Task(
                     parentId = clean.parentId,
                     title = clean.title,
                     notes = clean.notes,
-                    dueDate = clean.dueDate,
-                    dueTime = clean.dueTime,
-                    priority = clean.priority,
-                    recurrence = clean.recurrence,
-                    remind = clean.remind,
+                    dueDate = clean.dueDate.takeIf { !stage },
+                    dueTime = clean.dueTime.takeIf { !stage },
+                    priority = if (stage) 0 else clean.priority,
+                    recurrence = clean.recurrence.takeIf { !stage },
+                    remind = !stage && clean.remind,
                     position = dao.nextPosition(clean.parentId),
                     createdAt = t,
                     updatedAt = t,
-                    kind = projectKind(clean.kind, clean.parentId),
-                    client = clean.client?.ifEmpty { null },
-                    later = clean.later ?: false,
+                    kind = if (stage) Task.KIND_STAGE else projectKind(clean.kind, clean.parentId),
+                    client = if (stage) null else clean.client?.ifEmpty { null },
+                    later = !stage && (clean.later ?: false),
                 ),
             )
-            setTags(id, clean.tags)
+            if (!stage) setTags(id, clean.tags)
+            if (clean.stageId != null && clean.parentId != null) placeInStage(clean.parentId, id, clean.stageId)
             id
         }
         onChanged()
@@ -104,7 +109,14 @@ class TaskRepository(
         val clean = validate(input)
         db.withTransaction {
             val old = dao.get(id) ?: return@withTransaction null
+            // Etapa: só o nome muda.
+            if (old.kind == Task.KIND_STAGE) {
+                dao.update(old.copy(title = clean.title, notes = clean.notes, updatedAt = now()))
+                return@withTransaction Unit
+            }
             val kind = if (clean.kind == null) old.kind else projectKind(clean.kind, old.parentId)
+            // Projeto que volta a ser tarefa perde as etapas (os passos ficam).
+            if (kind == null && old.kind != null) dao.deleteChildren(id, Task.KIND_STAGE)
             dao.update(
                 old.copy(
                     kind = kind,
@@ -134,9 +146,46 @@ class TaskRepository(
         return get(id)
     }
 
+    /**
+     * Sobe ([delta] < 0) ou desce um passo ou etapa dentro do projeto, entre os que estão à vista
+     * (os passos feitos ficam onde estão). Passar por uma etapa muda o passo de etapa.
+     */
+    suspend fun move(id: Long, delta: Int): Boolean {
+        val moved = db.withTransaction {
+            val t = dao.get(id) ?: return@withTransaction null
+            val parentId = t.parentId ?: throw BadInput("Só passos e etapas mudam de lugar.")
+            val all = dao.children(parentId)
+            val visible = all.filter { it.completedAt == null }
+            val i = visible.indexOfFirst { it.id == id }
+            if (i < 0) throw BadInput("Passo feito não muda de lugar.")
+            val j = (i + delta.coerceIn(-1, 1)).coerceIn(0, visible.lastIndex)
+            if (i == j) return@withTransaction false
+            val order = visible.toMutableList().apply { add(j, removeAt(i)) }
+            val it = order.iterator()
+            val full = all.map { c -> if (c.completedAt == null) it.next() else c }
+            full.forEachIndexed { pos, c -> if (c.position != pos) dao.setPosition(c.id, pos) }
+            true
+        } ?: return false
+        if (moved) onChanged()
+        return true
+    }
+
+    /** Põe [id] (recém-criado, no fim) logo depois do último item da etapa [stageId]. */
+    private suspend fun placeInStage(parentId: Long, id: Long, stageId: Long) {
+        val all = dao.children(parentId)
+        val s = all.indexOfFirst { it.id == stageId && it.kind == Task.KIND_STAGE }
+        if (s < 0) throw BadInput("Etapa não encontrada.")
+        var end = s + 1
+        while (end < all.size && all[end].kind != Task.KIND_STAGE && all[end].id != id) end++
+        val order = all.filter { it.id != id }.toMutableList()
+        order.add(minOf(end, order.size), all.first { it.id == id })
+        order.forEachIndexed { pos, c -> if (c.position != pos) dao.setPosition(c.id, pos) }
+    }
+
     /** "task"/null vira tarefa; projeto e área só no primeiro nível. */
     private fun projectKind(kind: String?, parentId: Long?): String? = when (kind) {
         null, "", "task" -> null
+        Task.KIND_STAGE -> throw BadInput("Etapa não vira outra coisa.")
         !in Task.KINDS -> throw BadInput("Tipo inválido: $kind")
         else -> if (parentId != null) throw BadInput("Subtarefa não pode virar projeto.") else kind
     }
@@ -158,6 +207,7 @@ class TaskRepository(
     suspend fun setDone(id: Long, done: Boolean): CompleteResult? {
         val nextId = db.withTransaction {
             val task = dao.get(id) ?: return@withTransaction null
+            if (task.kind == Task.KIND_STAGE) throw BadInput("Etapa não se conclui: ela fecha quando os passos dela acabam.")
             if (done == (task.completedAt != null)) return@withTransaction 0L
             val t = now()
             dao.update(task.copy(completedAt = if (done) t else null, updatedAt = t))
@@ -238,6 +288,7 @@ class TaskRepository(
             kind = input.kind?.trim(),
             client = input.client?.trim(),
             later = input.later,
+            stageId = input.stageId,
         )
     }
 }

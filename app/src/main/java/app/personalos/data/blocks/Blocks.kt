@@ -6,6 +6,7 @@ import app.personalos.data.db.BlockGoal
 import app.personalos.data.db.BlockRule
 import app.personalos.data.db.GoalProgress
 import app.personalos.data.tasks.TagView
+import app.personalos.data.tasks.TaskBoard
 import app.personalos.data.tasks.TaskView
 import kotlinx.serialization.Serializable
 import java.text.Normalizer
@@ -60,6 +61,8 @@ data class DayBlock(
     val goals: List<BlockGoalDay> = emptyList(),
     /** Tarefas de hoje (e atrasadas) do contexto que caem neste bloco. */
     val taskIds: List<Long> = emptyList(),
+    /** No estudo: o próximo passo (sem data) de cada projeto ou área ativa do contexto. */
+    val steps: List<TaskView> = emptyList(),
 )
 
 @Serializable
@@ -89,6 +92,14 @@ object BlockBuilder {
         Normalizer.normalize(title, Normalizer.Form.NFD).replace(MARKS, "")
             .lowercase().trim().replace(SPACES, " ")
 
+    const val STUDY_TAG = "estudos"
+
+    /** O próximo passo sem data de cada projeto ou área ativa com a tag (os com data já vêm como tarefa). */
+    fun nextSteps(projects: List<TaskView>, tagId: Long, skip: Collection<Long> = emptyList()): List<TaskView> =
+        projects.filter { p -> p.completedAt == null && !p.later && p.tags.any { it.id == tagId } }
+            .mapNotNull(TaskBoard::nextStep)
+            .filter { it.dueDate == null && it.id !in skip }
+
     fun build(
         agenda: AgendaDay,
         rules: Map<String, BlockRule>,
@@ -100,7 +111,11 @@ object BlockBuilder {
         /** Do planejar: tarefa → início do bloco ("" = hoje, sem bloco). */
         planned: Map<Long, String> = emptyMap(),
         plannedAt: Long? = null,
+        /** Projetos e áreas, para os próximos passos do estudo. */
+        projects: List<TaskView> = emptyList(),
     ): BlocksDay {
+        // Estudo sem tag escolhida usa a #estudos, se ela existir.
+        val studyTag = tags.values.firstOrNull { key(it.name) == STUDY_TAG }
         val configured = rules.values.any { it.kind != BlockRule.KIND_ROUTINE }
         val done = progress.associateBy { it.goalId to it.start }
         val blocks = agenda.events.map { e ->
@@ -109,11 +124,12 @@ object BlockBuilder {
             val kind = rule?.kind ?: BlockRule.KIND_ROUTINE
             val start = e.start ?: "00:00"
             val work = kind == BlockRule.KIND_WORK
+            val study = kind == BlockRule.KIND_STUDY
             DayBlock(
                 eventId = e.id, title = e.title, color = e.color,
                 start = start, end = e.end ?: "24:00", state = e.state, minutes = e.minutes,
                 key = k, kind = kind,
-                tag = rule?.tagId?.takeIf { work }?.let(tags::get),
+                tag = if (work) rule?.tagId?.let(tags::get) else if (study) rule?.tagId?.let(tags::get) ?: studyTag else null,
                 goals = if (!work) emptyList() else goals[k].orEmpty().map { g ->
                     val p = done[g.id to start]
                     BlockGoalDay(g.id, g.name, p?.target ?: g.target, p?.count ?: 0)
@@ -142,7 +158,10 @@ object BlockBuilder {
             permission = agenda.permission,
             configured = configured,
             allDay = agenda.allDay,
-            blocks = blocks.mapIndexed { i, b -> b.copy(taskIds = byBlock[i].orEmpty()) },
+            blocks = blocks.mapIndexed { i, b ->
+                val ids = byBlock[i].orEmpty()
+                b.copy(taskIds = ids, steps = if (b.kind == BlockRule.KIND_STUDY && b.tag != null) nextSteps(projects, b.tag.id, ids) else emptyList())
+            },
             looseTaskIds = loose,
             plannedAt = plannedAt,
         )

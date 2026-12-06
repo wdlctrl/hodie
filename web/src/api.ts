@@ -52,12 +52,16 @@ export interface Task {
   overdue: boolean
   tags: Tag[]
   subtasks: Task[]
-  /** 'project' ou 'area' num projeto; null numa tarefa. */
-  kind: ProjectKind | null
+  /** 'project' ou 'area' num projeto, 'stage' numa etapa; null numa tarefa. */
+  kind: ProjectKind | 'stage' | null
   client: string | null
   later: boolean
   /** Num passo de projeto, o título do projeto. */
   project: string | null
+  /** Num passo, a etapa em que ele está (null = antes da primeira). */
+  stageId: number | null
+  /** Num projeto, as etapas na ordem. */
+  stages: Task[]
 }
 
 export type ProjectKind = 'project' | 'area'
@@ -84,11 +88,15 @@ export interface TaskInput {
   tags?: string[]
   parentId?: number | null
   /** 'task', 'project' ou 'area'; sem o campo, não muda. */
-  kind?: 'task' | ProjectKind
+  kind?: 'task' | ProjectKind | 'stage'
   /** Sem o campo, não muda; '' apaga. */
   client?: string
   later?: boolean
+  /** Passo novo: entra no fim desta etapa. */
+  stageId?: number | null
 }
+
+export interface Material { links: LinkItem[]; books: Book[] }
 
 export type Module = 'task' | 'book' | 'habit' | 'link'
 
@@ -157,6 +165,8 @@ export interface DayBlock {
   goals: BlockGoalDay[]
   /** Tarefas de hoje e atrasadas do contexto que caem neste bloco. */
   taskIds: number[]
+  /** No estudo: o próximo passo sem data dos projetos e áreas do contexto. */
+  steps: Task[]
 }
 
 export interface BlocksDay {
@@ -462,6 +472,12 @@ export const api = {
     send<{ task: Task; next: Task | null }>('POST', `/api/tasks/${id}/done`, { done }),
   setLater: (id: number, later: boolean) => send<Task>('POST', `/api/tasks/${id}/later`, { later }),
   deleteTask: (id: number) => send<void>('DELETE', `/api/tasks/${id}`),
+  moveTask: (id: number, delta: number) => send<TaskLists>('POST', `/api/tasks/${id}/move`, { delta }),
+  material: (id: number) => send<Material>('GET', `/api/tasks/${id}/material`),
+  linkMaterial: (id: number, r: { linkId?: number; url?: string }) => send<Material>('POST', `/api/tasks/${id}/material/links`, r),
+  unlinkMaterial: (id: number, linkId: number) => send<Material>('DELETE', `/api/tasks/${id}/material/links/${linkId}`),
+  bookMaterial: (id: number, bookId: number) => send<Material>('POST', `/api/tasks/${id}/material/books`, { bookId }),
+  unbookMaterial: (id: number, bookId: number) => send<Material>('DELETE', `/api/tasks/${id}/material/books/${bookId}`),
   inboxPreview: (text: string) =>
     send<InboxItem | undefined>('GET', `/api/inbox/preview?text=${encodeURIComponent(text)}`),
   capture: (text: string) => send<CaptureResult>('POST', '/api/inbox', { text }),

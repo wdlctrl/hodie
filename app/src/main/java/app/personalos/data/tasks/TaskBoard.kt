@@ -31,6 +31,10 @@ data class TaskView(
     val later: Boolean = false,
     /** Num passo de projeto, o título do projeto. */
     val project: String? = null,
+    /** Num passo, a etapa em que ele está (null = antes da primeira etapa). */
+    val stageId: Long? = null,
+    /** Num projeto, as etapas na ordem (kind "stage"). Os passos ficam em subtasks. */
+    val stages: List<TaskView> = emptyList(),
 )
 
 /**
@@ -68,7 +72,7 @@ object TaskBoard {
         val day = today.toString()
         // Passos de projeto entram nas listas como tarefas; o projeto em si não.
         val projectIds = tasks.filter { it.parentId == null && it.kind != null }.mapTo(HashSet()) { it.id }
-        val top = tasks.filter { (it.parentId == null && it.kind == null) || it.parentId in projectIds }
+        val top = tasks.filter { (it.parentId == null && it.kind == null) || (it.parentId in projectIds && it.kind != Task.KIND_STAGE) }
         val open = top.filter { it.completedAt == null }.sortedWith(openOrder)
         return TaskLists(
             date = day,
@@ -98,6 +102,16 @@ object TaskBoard {
     private class Viewer(tasks: List<Task>, tagRows: List<TaskTagRow>, today: LocalDate) {
         private val day = today.toString()
         private val children = tasks.filter { it.parentId != null }.groupBy { it.parentId!! }
+            .mapValues { (_, cs) -> cs.sortedWith(compareBy({ it.position }, { it.id })) }
+        /** Passo → etapa: a última etapa que vem antes dele na ordem do projeto. */
+        private val stageOf: Map<Long, Long> = buildMap {
+            for (cs in children.values) {
+                var stage: Long? = null
+                for (c in cs) {
+                    if (c.kind == Task.KIND_STAGE) stage = c.id else if (stage != null) put(c.id, stage)
+                }
+            }
+        }
         private val tags = tagRows.groupBy({ it.taskId }) { TagView(it.id, it.name, it.color) }
         private val projects = tasks.filter { it.parentId == null && it.kind != null }.associateBy { it.id }
 
@@ -122,11 +136,13 @@ object TaskBoard {
             completedAt = t.completedAt,
             overdue = t.completedAt == null && t.dueDate != null && t.dueDate < day,
             tags = tagsOf(t),
-            subtasks = children[t.id].orEmpty().sortedWith(compareBy({ it.position }, { it.id })).map(::of),
+            subtasks = children[t.id].orEmpty().filter { it.kind != Task.KIND_STAGE }.map(::of),
             kind = t.kind,
             client = t.client,
             later = t.later,
             project = t.parentId?.let(projects::get)?.title,
+            stageId = stageOf[t.id],
+            stages = children[t.id].orEmpty().filter { it.kind == Task.KIND_STAGE }.map(::of),
         )
     }
 }
