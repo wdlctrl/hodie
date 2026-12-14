@@ -106,10 +106,14 @@ dependencies {
     // Backups criptografados no formato age (abre no PC com `age -d`).
     implementation(libs.kage)
     implementation(libs.kotlinx.coroutines.android)
+    // Widgets da tela inicial.
+    implementation(libs.glance.appwidget)
 
     testImplementation(libs.junit)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.glance.appwidget.testing)
+    testImplementation(libs.glance.testing)
 }

@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         takeOpen(intent)
     }
 
-    /** Notificação do planejar: abre o modo planejar. */
+    /** Notificação do planejar e widgets: o pedido de tela vai para o AppRoot. */
     private fun takeOpen(intent: android.content.Intent?) {
         val what = intent?.getStringExtra(app.personalos.reminders.Reminders.EXTRA_OPEN) ?: return
         (application as PersonalOsApp).openRequest.value = what
@@ -156,9 +156,22 @@ fun AppRoot(app: PersonalOsApp) {
     PanelRequests(app)
     val open by app.openRequest.collectAsStateWithLifecycle()
     LaunchedEffect(open) {
-        if (open == "plan") {
-            if (nav.current != Screen.Plan) nav.push(Screen.Plan)
-            app.openRequest.value = null
+        val what = open ?: return@LaunchedEffect
+        when {
+            what == "plan" -> {
+                if (nav.current != Screen.Plan) nav.push(Screen.Plan)
+                app.openRequest.value = null
+            }
+            // Widget de captura: a Hoje recebe o pedido e abre o teclado.
+            what == "capture" -> if (nav.stack.size > 1 || nav.root != Screen.Today) nav.tab(Screen.Today)
+            // Toque numa tarefa do widget Hoje.
+            what.startsWith("task:") -> {
+                what.removePrefix("task:").toLongOrNull()?.let { id ->
+                    nav.tab(Screen.Today)
+                    nav.push(Screen.TaskForm(id))
+                }
+                app.openRequest.value = null
+            }
         }
     }
 }

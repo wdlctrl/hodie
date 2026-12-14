@@ -49,6 +49,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.personalos.PersonalOsApp
 import app.personalos.data.db.Capture
 import app.personalos.data.inbox.CaptureResult
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.personalos.data.inbox.InboxItem
 import app.personalos.data.tasks.BadInput
 import app.personalos.data.tasks.TaskView
@@ -96,6 +99,19 @@ fun TodayScreen(app: PersonalOsApp, nav: Nav) {
             } catch (e: BadInput) {
                 error = e.message
             }
+        }
+    }
+
+    // Vindo do widget de captura: foco no campo, com o teclado aberto.
+    val captureFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val open by app.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(open) {
+        if (open == "capture") {
+            delay(150)
+            runCatching { captureFocus.requestFocus() }
+            keyboard?.show()
+            app.openRequest.value = null
         }
     }
 
@@ -174,6 +190,7 @@ fun TodayScreen(app: PersonalOsApp, nav: Nav) {
                     onSubmit = ::submit,
                     hint = error ?: preview?.let { "→ ${MODULE_LABEL[it.module]} · ${inboxDetail(it, today)}" },
                     isError = error != null,
+                    focus = captureFocus,
                 )
             }
         }
@@ -187,7 +204,10 @@ private fun lateTitle(late: Int): String = when {
 }
 
 @Composable
-fun CaptureField(text: String, onText: (String) -> Unit, onSubmit: () -> Unit, hint: String?, isError: Boolean) {
+fun CaptureField(
+    text: String, onText: (String) -> Unit, onSubmit: () -> Unit, hint: String?, isError: Boolean,
+    focus: FocusRequester? = null,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(10.dp)).background(Pal.field)
@@ -206,7 +226,9 @@ fun CaptureField(text: String, onText: (String) -> Unit, onSubmit: () -> Unit, h
                     cursorBrush = SolidColor(Pal.accent),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Capturar" },
+                    modifier = Modifier.fillMaxWidth()
+                        .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+                        .semantics { contentDescription = "Capturar" },
                 )
             }
             if (text.isNotBlank()) ConsoleButton("[salvar]", Pal.accentLight, onClickLabel = "Salvar captura", onClick = onSubmit)

@@ -96,6 +96,7 @@ class PersonalOsApp : Application() {
         material = app.personalos.data.tasks.ProjectMaterial(db, links, books)
         inbox = InboxService(db, tasks, onLinkAdded = ::enrichLinks)
         appScope.launch { reminders.check() }
+        app.personalos.widgets.Widgets.start(this)
         runBackup()
         enrichLinks()
     }

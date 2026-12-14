@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import app.personalos.PersonalOsApp
+import app.personalos.widgets.Widgets
 import app.personalos.R
 import app.personalos.data.db.AppDatabase
 import app.personalos.data.db.Habit
@@ -198,10 +199,15 @@ class ReminderReceiver : BroadcastReceiver() {
                     app.habits.mark(id, app.habits.today().toString(), HabitCheck.STATUS_DONE)
                 } else if (intent.action == Reminders.ACTION_BACKUP) {
                     app.backupAndArm()
+                } else if (intent.action == Widgets.ACTION_REFRESH) {
+                    Widgets.refresh(app)
                 } else {
                     // Alarme, boot, troca de fuso/hora, atualização do app.
                     app.reminders.check()
-                    if (intent.action != Reminders.ACTION_FIRE) app.backupAndArm()
+                    if (intent.action != Reminders.ACTION_FIRE) {
+                        Widgets.refresh(app)
+                        app.backupAndArm()
+                    }
                 }
             } finally {
                 pending.finish()
