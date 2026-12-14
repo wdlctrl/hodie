@@ -1,12 +1,18 @@
 # Changelog
 
-## Ainda não publicado
+## 202612.1 — 14/12/2026
+
+A partir desta, as versões seguem `AAAAMM.N`.
 
 **Projetos**
 - Etapas: separe os passos de um projeto em fases. Toque numa etapa para mandar os passos novos para ela. A etapa mostra quantos passos já foram feitos.
 - Reordenar: [organizar] sobe e desce passos e etapas. Passar um passo por uma etapa troca a etapa dele. No painel, alt+↑/↓ faz o mesmo.
 - Material: ligue links e livros de consulta a um projeto ou área. Um endereço novo colado ali também é salvo em Links.
 - Bloco de estudo: mostra o próximo passo de cada projeto e área ativa do contexto. Por padrão, o contexto é a #estudos; dá para trocar em Ajustes › blocos.
+
+**Widgets**
+- Hoje: o bloco atual e as tarefas de hoje e atrasadas, com caixa para concluir sem abrir o app.
+- Captura: a barra "> capturar…" abre o app direto no campo da Inbox.
 
 **Segurança**
 - Painel em HTTPS: `https://<ip>:8443`, com certificado autoassinado gerado no celular. A impressão digital (SHA-256) aparece em Painel e backup e no pedido de pareamento, para conferir com a do navegador. O endereço antigo `http://<ip>:8080` redireciona. O cookie da sessão só viaja cifrado. Em HTTPS o navegador libera as notificações do sistema.

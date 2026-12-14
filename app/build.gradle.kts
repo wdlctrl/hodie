@@ -18,8 +18,8 @@ android {
         applicationId = "app.personalos"
         minSdk = 30 // Android 11: SQLite 3.28+ (VACUUM INTO no export)
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "202612.1"
     }
 
     // Chave de release fora do repositório: `hodie.signing=/caminho/keystore.properties` no
