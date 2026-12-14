@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -70,12 +71,17 @@ fun ServerScreen(app: PersonalOsApp, onBack: () -> Unit) {
                         val ip = Network.localIpv4()
                         SelectionContainer {
                             Text(
-                                if (ip != null) "http://$ip:${s.port}" else "Sem Wi-Fi: conecte o celular à rede",
+                                if (ip != null) "https://$ip:${s.port}" else "Sem Wi-Fi: conecte o celular à rede",
                                 fontFamily = FontFamily.Monospace,
                                 style = MaterialTheme.typography.titleLarge,
                             )
                         }
-                        Text("Abra esse endereço no navegador do PC.", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Abra esse endereço no navegador do PC. Na primeira vez ele avisa que o certificado não é confiável: " +
+                                "confira se a impressão digital (SHA-256) é a de baixo e aceite.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        app.panelTls.fingerprintOrNull()?.let { CertFingerprint(it) }
                     }
                     is ServerService.State.Failed -> Text("Falhou: ${s.message}", color = MaterialTheme.colorScheme.error)
                     ServerService.State.Stopped -> Text("Desligado", style = MaterialTheme.typography.bodySmall)
@@ -105,6 +111,18 @@ fun ServerScreen(app: PersonalOsApp, onBack: () -> Unit) {
                 HorizontalDivider()
             }
         }
+    }
+}
+
+/** SHA-256 do certificado do painel em 4 linhas, para conferir com o que o navegador mostra. */
+@Composable
+internal fun CertFingerprint(fp: String) {
+    SelectionContainer {
+        Text(
+            fp.split(':').chunked(8).joinToString("\n") { it.joinToString(":") },
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -185,7 +203,8 @@ fun PanelRequests(app: PersonalOsApp) {
             onDismissRequest = {},
             title = { Text("Autorizar ${req.browserName}?") },
             text = {
-                Column {
+                // Rola: em paisagem a impressão digital não cabe inteira.
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     Text("Confira se o código é o mesmo que aparece no navegador:")
                     Text(
                         req.code.chunked(3).joinToString(" "),
@@ -193,6 +212,14 @@ fun PanelRequests(app: PersonalOsApp) {
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.padding(top = 12.dp),
                     )
+                    app.panelTls.fingerprintOrNull()?.let {
+                        Text(
+                            "Certificado do painel (SHA-256), o mesmo que o navegador mostra:",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                        )
+                        CertFingerprint(it)
+                    }
                 }
             },
             confirmButton = {

@@ -69,7 +69,7 @@ class ServerService : Service() {
         val stop = PendingIntent.getService(
             this, 1, Intent(this, ServerService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
-        val address = Network.localIpv4()?.let { "http://$it:${WebServer.DEFAULT_PORT}" } ?: "sem rede local"
+        val address = Network.localIpv4()?.let { "https://$it:${WebServer.HTTPS_PORT}" } ?: "sem rede local"
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Painel web ativo")

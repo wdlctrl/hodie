@@ -90,6 +90,7 @@ fun SettingsScreen(app: PersonalOsApp, nav: Nav) {
         item { AgendaCalendarsSection(app) }
         item { BlockSettingsEntry(nav) }
         item { RecoveryKeySection(app, onChanged = { backupKey++ }) }
+        item { DatabaseCipherSection(app) }
         item { key(backupKey) { BackupSection(app) } }
         val habits = board?.habits.orEmpty()
         if (habits.isNotEmpty()) item {

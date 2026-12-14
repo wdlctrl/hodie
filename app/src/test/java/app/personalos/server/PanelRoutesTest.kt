@@ -54,7 +54,7 @@ class PanelRoutesTest {
     @get:Rule val tmp = TemporaryFolder()
     private val restore by lazy { RestoreManager(FakeRestorer(), tmp.root, CoroutineScope(Dispatchers.Unconfined)) }
 
-    private fun panelTest(block: suspend io.ktor.server.testing.ApplicationTestBuilder.() -> Unit) = testApplication {
+    private fun panelTest(secure: Boolean = false, block: suspend io.ktor.server.testing.ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
             panelModule(
                 pairing = pairing,
@@ -62,9 +62,21 @@ class PanelRoutesTest {
                 exportFileName = { "personal-os-test.zip" },
                 writeExport = { it.write("zip".toByteArray()) },
                 readAsset = { path -> if (path == "web/index.html") "<html>painel</html>".toByteArray() else null },
+                secureCookie = secure,
             )
         }
         block()
+    }
+
+    @Test
+    fun `em https o cookie da sessão é Secure`() {
+        for (secure in listOf(false, true)) panelTest(secure) {
+            val id = field(client.post("/api/auth/pair").bodyAsText(), "id")
+            pairing.approve(id)
+            val cookie = client.get("/api/auth/pair/$id").headers[HttpHeaders.SetCookie]!!
+            assertEquals(cookie, secure, cookie.contains("Secure"))
+            assertTrue(cookie.contains("HttpOnly"))
+        }
     }
 
     private fun field(body: String, name: String) =

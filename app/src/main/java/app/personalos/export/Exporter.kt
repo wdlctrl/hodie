@@ -22,13 +22,18 @@ import java.util.zip.ZipOutputStream
 /**
  * Export completo (PLANO.md 2.4): um .zip com
  * - personal-os.json   todas as tabelas, legível, com schema_version
- * - personal-os.sqlite cópia consistente do banco (VACUUM INTO)
+ * - personal-os.sqlite cópia consistente do banco (VACUUM INTO), sempre sem cifra, mesmo com o banco cifrado
  * - covers/<arquivo>    capas dos livros (books.cover_file)
  *
  * O JSON é gerado lendo sqlite_master, então tabela nova entra no export sem mexer aqui.
  * paired_browsers fica de fora (hashes de token não devem sair do celular).
  */
-class Exporter(private val context: Context, private val db: AppDatabase) {
+class Exporter(
+    private val context: Context,
+    private val db: AppDatabase,
+    /** Banco cifrado (SQLCipher): como tirar a cópia sem cifra, já que VACUUM INTO sairia cifrado. */
+    private val plainCopy: ((androidx.sqlite.db.SupportSQLiteDatabase, File) -> Unit)? = null,
+) {
 
     private val json = Json { prettyPrint = true }
 
@@ -87,6 +92,7 @@ class Exporter(private val context: Context, private val db: AppDatabase) {
 
     /** Cópia consistente do banco em [target] (que não pode existir). Usada também antes de restaurar. */
     fun snapshotTo(target: File) {
+        plainCopy?.let { return it(db.openHelper.writableDatabase, target) }
         // Caminho vem dos diretórios do app; VACUUM não aceita bind em todas as versões.
         db.openHelper.writableDatabase.execSQL("VACUUM INTO '${target.absolutePath.replace("'", "''")}'")
     }

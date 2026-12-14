@@ -71,8 +71,10 @@ abstract class AppDatabase : RoomDatabase() {
             "paired_browsers", "android_metadata", "room_master_table", "sqlite_sequence",
         )
 
-        fun build(context: Context): AppDatabase =
+        /** [factory]: a do SQLCipher quando o banco está cifrado ([DbSecurity.prepare]); null = SQLite do Android. */
+        fun build(context: Context, factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = null): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, FILE_NAME)
+                .apply { if (factory != null) openHelperFactory(factory) }
                 .build()
     }
 }

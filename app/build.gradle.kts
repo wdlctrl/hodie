@@ -95,6 +95,8 @@ dependencies {
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    // Banco cifrado no aparelho (TASKS 2.5).
+    implementation(libs.sqlcipher.android)
     ksp(libs.room.compiler)
 
     implementation(libs.ktor.server.core)

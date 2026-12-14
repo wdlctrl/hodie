@@ -43,6 +43,8 @@ O celular é o servidor. Os dados ficam num banco SQLite no aparelho, sem nuvem,
 
 - **Agenda:** lida do calendário do Android (`READ_CALENDAR`), que já sincroniza com o Google Agenda. Não usa OAuth nem API do Google, e o app não escreve nada na agenda.
 - **Painel:** o servidor só liga quando você liga, e só pela rede local. Um navegador novo mostra um código que você aprova no celular. Os navegadores pareados podem ser revogados no app.
+  - fala em **HTTPS** (`https://<ip>:8443`), com um certificado autoassinado gerado no celular. Na primeira vez o navegador avisa: confira se a impressão digital SHA-256 é a que o app mostra em Painel e backup e aceite. O endereço antigo (`http://<ip>:8080`) redireciona.
+- **Banco cifrado (opcional):** em Ajustes › segurança, o banco no celular passa a ser cifrado com [SQLCipher](https://www.zetetic.net/sqlcipher/). A senha é aleatória e fica trancada no Android Keystore, fora do export e da restauração. O export continua levando uma cópia sem cifra do banco dentro do `.zip`, que sai cifrado pela chave de recuperação.
 - **Backup:**
   - o export gera um `.zip` com JSON legível, cópia do SQLite e as capas;
   - a restauração precisa de aprovação no celular e guarda uma cópia do estado atual antes;
@@ -74,7 +76,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Para mexer no painel com hot reload, apontando para o celular:
 
 ```sh
-cd web && PHONE=http://<ip-do-celular>:8080 npm run dev
+cd web && PHONE=https://<ip-do-celular>:8443 npm run dev
 ```
 
 ```

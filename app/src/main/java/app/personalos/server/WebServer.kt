@@ -18,6 +18,7 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.RouteScopedPlugin
+import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
@@ -27,6 +28,9 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.header
+import io.ktor.server.request.host
+import io.ktor.server.request.uri
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.request.receiveStream
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -42,6 +46,7 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.util.AttributeKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -56,33 +61,52 @@ import java.io.OutputStream
 @Serializable data class RestoreStartResponse(val id: String, val summary: BackupSummary?, val encrypted: Boolean = false)
 @Serializable data class RestorePollResponse(val status: String, val error: String? = null)
 
-class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
+class WebServer(private val app: PersonalOsApp, val port: Int = HTTPS_PORT, val httpPort: Int = HTTP_PORT) {
 
+    /** O painel de verdade: só em 127.0.0.1, atrás do [TlsProxy]. */
     private var engine: EmbeddedServer<*, *>? = null
+    /** Porta 8080 antiga: só redireciona para o https. */
+    private var redirect: EmbeddedServer<*, *>? = null
+    private var proxy: TlsProxy? = null
 
     fun start() {
         if (engine != null) return
-        engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            panelModule(
-                pairing = app.pairing,
-                restore = app.restore,
-                exportFileName = { app.exporter.fileName() },
-                writeExport = { app.exporter.writeBackup(it) },
-                readAsset = { path -> readAsset(app.assets, path) },
-                data = PanelData(
-                    app.tasks, app.inbox, TasksOrgImporter(app.db),
-                    app.habits, LoopImporter(app.db, onChanged = { app.appScope.launch { app.reminders.check() } }),
-                    File(app.cacheDir, "import"),
-                    app.books, OpenReadsImporter(app.db, app.exporter.coversDir),
-                    app.links, DeeprImporter(app.db, onAdded = app::enrichLinks), app.favicons, app.ui, app.agenda, app.blocks, app.plan, app.backup,
-                    app.material,
-                ),
-            )
+        try {
+            val ssl = app.panelTls.sslContext()
+            val panel = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
+                panelModule(
+                    pairing = app.pairing,
+                    restore = app.restore,
+                    exportFileName = { app.exporter.fileName() },
+                    writeExport = { app.exporter.writeBackup(it) },
+                    readAsset = { path -> readAsset(app.assets, path) },
+                    data = PanelData(
+                        app.tasks, app.inbox, TasksOrgImporter(app.db),
+                        app.habits, LoopImporter(app.db, onChanged = { app.appScope.launch { app.reminders.check() } }),
+                        File(app.cacheDir, "import"),
+                        app.books, OpenReadsImporter(app.db, app.exporter.coversDir),
+                        app.links, DeeprImporter(app.db, onAdded = app::enrichLinks), app.favicons, app.ui, app.agenda, app.blocks, app.plan, app.backup,
+                        app.material,
+                    ),
+                    secureCookie = true,
+                )
+            }.also { engine = it; it.start(wait = false) }
+            val internalPort = runBlocking { panel.engine.resolvedConnectors().first().port }
+            proxy = TlsProxy(ssl, port, targetPort = { internalPort }, onError = { android.util.Log.d("hodie", "painel https: $it") })
+                .also { it.start() }
+            redirect = embeddedServer(CIO, port = httpPort, host = "0.0.0.0") { redirectModule(port) }
+                .also { it.start(wait = false) }
+        } catch (e: Exception) {
+            stop()
+            throw e
         }
-            .also { it.start(wait = false) }
     }
 
     fun stop() {
+        proxy?.close()
+        proxy = null
+        redirect?.stop(gracePeriodMillis = 0, timeoutMillis = 1_000)
+        redirect = null
         engine?.stop(gracePeriodMillis = 500, timeoutMillis = 2_000)
         engine = null
     }
@@ -91,12 +115,24 @@ class WebServer(private val app: PersonalOsApp, val port: Int = DEFAULT_PORT) {
         try { assets.open(path).use { it.readBytes() } } catch (_: FileNotFoundException) { null }
 
     companion object {
-        const val DEFAULT_PORT = 8080
+        const val HTTPS_PORT = 8443
+        const val HTTP_PORT = 8080
         val VERSION: String = app.personalos.BuildConfig.VERSION_NAME
     }
 }
 
 private val BrowserKey = AttributeKey<String>("browser")
+
+/** http://<ip>:8080/… → https://<ip>:[httpsPort]/… (endereço antigo salvo no navegador). */
+internal fun Application.redirectModule(httpsPort: Int) {
+    install(createApplicationPlugin("RedirectToHttps") {
+        onCall { call ->
+            val host = call.request.host()
+            val target = "https://" + (if (host.contains(':')) "[$host]" else host) + ":$httpsPort" + call.request.uri
+            call.respondRedirect(target, permanent = false)
+        }
+    })
+}
 
 /**
  * Rotas do painel, separadas do [WebServer] para rodar em teste na JVM (sem Android).
@@ -109,6 +145,8 @@ internal fun Application.panelModule(
     writeExport: suspend (OutputStream) -> Unit,
     readAsset: (String) -> ByteArray?,
     data: PanelData? = null,
+    /** Painel em HTTPS: o cookie da sessão só viaja cifrado. */
+    secureCookie: Boolean = false,
 ) {
     install(ContentNegotiation) { json() }
     install(StatusPages) {
@@ -147,7 +185,7 @@ internal fun Application.panelModule(
             }
             get("/auth/pair/{id}") {
                 val (status, token) = pairing.poll(call.parameters["id"].orEmpty())
-                if (token != null) call.response.cookies.append(sessionCookie(token))
+                if (token != null) call.response.cookies.append(sessionCookie(token, secureCookie))
                 call.respond(PairPollResponse(status.name.lowercase()))
             }
 
@@ -241,10 +279,11 @@ private suspend fun serveAsset(call: ApplicationCall, readAsset: (String) -> Byt
     call.respondBytes(bytes, ContentType.defaultForFilePath(served))
 }
 
-private fun sessionCookie(token: String) = Cookie(
+private fun sessionCookie(token: String, secure: Boolean) = Cookie(
     name = PairingManager.COOKIE,
     value = token,
     httpOnly = true,
+    secure = secure,
     path = "/",
     maxAge = 400 * 24 * 3600, // máximo aceito pelos navegadores; a revogação é pelo app
     extensions = mapOf("SameSite" to "Strict"),

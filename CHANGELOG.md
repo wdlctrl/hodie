@@ -8,6 +8,10 @@
 - Material: ligue links e livros de consulta a um projeto ou área. Um endereço novo colado ali também é salvo em Links.
 - Bloco de estudo: mostra o próximo passo de cada projeto e área ativa do contexto. Por padrão, o contexto é a #estudos; dá para trocar em Ajustes › blocos.
 
+**Segurança**
+- Painel em HTTPS: `https://<ip>:8443`, com certificado autoassinado gerado no celular. A impressão digital (SHA-256) aparece em Painel e backup e no pedido de pareamento, para conferir com a do navegador. O endereço antigo `http://<ip>:8080` redireciona. O cookie da sessão só viaja cifrado. Em HTTPS o navegador libera as notificações do sistema.
+- Banco cifrado (opcional, Ajustes › segurança): SQLCipher, com a senha no Android Keystore. Ligar e desligar converte o banco ao reabrir o app, conferindo tudo antes de trocar. O export continua com o banco sem cifra dentro do `.zip`.
+
 **Limpeza**
 - Banco v8: saem as tabelas do Gym, que nunca foram usadas. Backups antigos continuam restaurando.
 

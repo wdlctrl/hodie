@@ -22,6 +22,12 @@ import java.io.File
 class PersonalOsApp : Application() {
     lateinit var db: AppDatabase
         private set
+    /** Banco cifrado no aparelho (Ajustes › segurança). */
+    lateinit var security: app.personalos.data.db.DbSecurity
+        private set
+    /** Certificado do painel em HTTPS. */
+    lateinit var panelTls: app.personalos.security.PanelTls
+        private set
     lateinit var pairing: PairingManager
         private set
     lateinit var exporter: Exporter
@@ -65,13 +71,21 @@ class PersonalOsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        db = AppDatabase.build(this)
+        // Nos testes (Robolectric) não há Keystore nem a biblioteca nativa do SQLCipher.
+        val jvmTest = android.os.Build.FINGERPRINT == "robolectric"
+        val box = if (jvmTest) app.personalos.security.MemoryBox() else app.personalos.security.KeystoreBox()
+        security = app.personalos.data.db.DbSecurity.forApp(this, box, if (jvmTest) null else app.personalos.data.db.SqlCipherConverter())
+        panelTls = app.personalos.security.PanelTls(File(noBackupFilesDir, "panel-tls.bin"), box)
+        val opening = android.os.SystemClock.elapsedRealtime()
+        db = AppDatabase.build(this, security.prepare())
         ui = app.personalos.data.settings.UiSettings(db)
         // Lida antes da primeira tela, para o app já abrir com a cor escolhida.
         agenda = app.personalos.data.agenda.AgendaRepository(db, app.personalos.data.agenda.AndroidAgendaSource(this))
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { ui.load(); agenda.load() }
+        // Para comparar a abertura com e sem cifra (TASKS 2.5): adb logcat -s hodie
+        android.util.Log.i("hodie", "banco aberto em ${android.os.SystemClock.elapsedRealtime() - opening} ms (cifrado: ${security.encrypted})")
         pairing = PairingManager(db.pairedBrowsers())
-        exporter = Exporter(this, db)
+        exporter = Exporter(this, db, plainCopy = if (security.encrypted) security::plainCopy else null)
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { exporter.loadKey() }
         restore = RestoreManager(
             restorer = AndroidRestorer(this, db, exporter),

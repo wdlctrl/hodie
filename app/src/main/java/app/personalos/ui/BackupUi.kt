@@ -28,6 +28,7 @@ import app.personalos.PersonalOsApp
 import app.personalos.data.db.Setting
 import app.personalos.export.BackupCrypto
 import app.personalos.export.BackupStatus
+import app.personalos.server.ServerService
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -192,4 +193,66 @@ fun RecoveryKeySection(app: PersonalOsApp, onChanged: () -> Unit = {}) {
             fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 10.dp),
         )
     }
+}
+
+/**
+ * Ajustes › segurança: banco cifrado no aparelho (SQLCipher, TASKS 2.5).
+ * A troca só acontece ao abrir o app, antes do banco ser usado; por isso o app fecha e abre de novo.
+ */
+@Composable
+fun DatabaseCipherSection(app: PersonalOsApp) {
+    val sec = app.security
+    if (!sec.supported) return
+    val context = LocalContext.current
+    var confirm by remember { mutableStateOf(false) }
+    val on = sec.encrypted
+
+    Column(Modifier.padding(top = 36.dp)) {
+        SectionTitle("segurança · banco cifrado")
+        Hairline(Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (on) "banco cifrado (sqlcipher)" else "banco sem cifra",
+                fontSize = 15.sp, color = if (on) Pal.text else Pal.faint, modifier = Modifier.weight(1f),
+            )
+            if (!confirm) ConsoleButton(if (on) "[tirar a cifra]" else "[cifrar]", if (on) Pal.muted else Pal.accentLight) { confirm = true }
+        }
+        sec.lastError?.let {
+            Text("a última conversão falhou e nada mudou: $it", fontSize = 13.sp, color = Pal.danger, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        if (confirm) {
+            Text(
+                if (on) "o banco volta a ser um sqlite comum, protegido só pela criptografia do android. o app fecha e abre de novo."
+                else "o app fecha, converte o banco e abre de novo. a conversão confere tudo antes de trocar; se falhar, nada muda. " +
+                    "a senha do banco fica no keystore do celular: se o android perder essa chave, o banco não abre e só os backups trazem os dados de volta. " +
+                    "antes, confira que o backup automático está em dia.",
+                fontSize = 13.sp, color = if (on) Pal.text else Pal.danger,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ConsoleButton(if (on) "[tirar e reabrir]" else "[cifrar e reabrir]", Pal.accentLight) {
+                    sec.request(!on)
+                    restartApp(context, app)
+                }
+                ConsoleButton("[cancelar]") { confirm = false }
+            }
+        }
+        Hairline(Modifier.padding(top = 4.dp))
+        Text(
+            "o android já cifra os arquivos do app com a tela de bloqueio. a cifra do banco protege também contra quem tem root no celular. " +
+                "o export e o backup continuam saindo com o banco sem cifra dentro do .zip, que vai cifrado pela chave de recuperação.",
+            fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+/** Fecha o banco e o processo e abre o app de novo (a conversão do banco roda na abertura). */
+private fun restartApp(context: android.content.Context, app: PersonalOsApp) {
+    if (ServerService.state.value is ServerService.State.Running) {
+        ServerService.stop(context)
+    }
+    runCatching { app.db.close() }
+    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    context.startActivity(intent)
+    Runtime.getRuntime().exit(0)
 }
