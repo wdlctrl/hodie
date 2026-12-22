@@ -1,6 +1,6 @@
 # Changelog
 
-## Próxima versão
+## 202612.2 — 22/12/2026
 
 **Nome**
 - O identificador do app passa de `app.personalos` para `app.hodie`. O Android trata como outro app: ele instala ao lado do antigo, vazio. Para trazer os dados, exporte no app antigo, instale o novo, restaure o backup nele e só então desinstale o antigo.

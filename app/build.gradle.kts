@@ -18,8 +18,8 @@ android {
         applicationId = "app.hodie"
         minSdk = 30 // Android 11: SQLite 3.28+ (VACUUM INTO no export)
         targetSdk = 36
-        versionCode = 4
-        versionName = "202612.1"
+        versionCode = 5
+        versionName = "202612.2"
     }
 
     // Chave de release fora do repositório: `hodie.signing=/caminho/keystore.properties` no
