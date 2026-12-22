@@ -92,6 +92,7 @@ sealed interface Screen {
     data class Module(val name: String, val hint: String) : Screen
     data class TaskForm(val id: Long? = null, val parentId: Long? = null, val kind: String? = null) : Screen
     data class Project(val id: Long) : Screen
+    data class ShoppingList(val id: Long) : Screen
     data object Server : Screen
     data object Habits : Screen
     data class HabitDetail(val id: Long) : Screen
@@ -139,6 +140,7 @@ fun AppRoot(app: PersonalOsApp) {
                 is Screen.Module -> ModulePlaceholder(current)
                 is Screen.TaskForm -> TaskFormScreen(app, current, onDone = nav::back)
                 is Screen.Project -> ProjectScreen(app, current.id, nav)
+                is Screen.ShoppingList -> ShoppingListScreen(app, current.id, nav)
                 Screen.Server -> ServerScreen(app, onBack = nav::back)
                 Screen.Habits -> HabitsScreen(app, nav)
                 is Screen.HabitDetail -> HabitDetailScreen(app, current.id, nav)

@@ -2,6 +2,7 @@ package app.personalos.data.tasks
 
 import app.personalos.data.db.Task
 import app.personalos.data.db.TaskTagRow
+import app.personalos.data.links.UrlNorm
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
@@ -25,7 +26,7 @@ data class TaskView(
     val overdue: Boolean = false,
     val tags: List<TagView> = emptyList(),
     val subtasks: List<TaskView> = emptyList(),
-    /** "project" ou "area" num projeto; null numa tarefa. */
+    /** "project" ou "area" num projeto, "list" numa lista; null numa tarefa. */
     val kind: String? = null,
     val client: String? = null,
     val later: Boolean = false,
@@ -35,6 +36,12 @@ data class TaskView(
     val stageId: Long? = null,
     /** Num projeto, as etapas na ordem (kind "stage"). Os passos ficam em subtasks. */
     val stages: List<TaskView> = emptyList(),
+    /** Item de lista: quantidade, endereço e o domínio dele. */
+    val quantity: String? = null,
+    val url: String? = null,
+    val domain: String? = null,
+    /** Numa lista, os itens já usados que estão fora dela (viram sugestão). Os da lista ficam em subtasks. */
+    val history: List<TaskView> = emptyList(),
 )
 
 /**
@@ -51,6 +58,8 @@ data class TaskLists(
     val done: List<TaskView>,
     /** Projetos e áreas (abertos e concluídos), com os passos em subtasks. */
     val projects: List<TaskView> = emptyList(),
+    /** Listas de compras, com os itens em subtasks (os marcados no fim) e as sugestões em history. */
+    val lists: List<TaskView> = emptyList(),
 )
 
 object TaskBoard {
@@ -70,8 +79,8 @@ object TaskBoard {
     ): TaskLists {
         val view = Viewer(tasks, tagRows, today)
         val day = today.toString()
-        // Passos de projeto entram nas listas como tarefas; o projeto em si não.
-        val projectIds = tasks.filter { it.parentId == null && it.kind != null }.mapTo(HashSet()) { it.id }
+        // Passos de projeto entram nas listas como tarefas; o projeto em si não. Listas de compras e itens ficam de fora.
+        val projectIds = tasks.filter { it.parentId == null && it.kind in Task.KINDS }.mapTo(HashSet()) { it.id }
         val top = tasks.filter { (it.parentId == null && it.kind == null) || (it.parentId in projectIds && it.kind != Task.KIND_STAGE) }
         val open = top.filter { it.completedAt == null }.sortedWith(openOrder)
         return TaskLists(
@@ -89,6 +98,9 @@ object TaskBoard {
                 .map(view::of),
             projects = tasks.filter { it.id in projectIds }
                 .sortedWith(compareBy({ it.completedAt != null }, { it.later }, { it.title.lowercase() }))
+                .map(view::of),
+            lists = tasks.filter { it.parentId == null && it.kind == Task.KIND_LIST }
+                .sortedWith(compareBy({ it.position }, { it.id }))
                 .map(view::of),
         )
     }
@@ -113,13 +125,21 @@ object TaskBoard {
             }
         }
         private val tags = tagRows.groupBy({ it.taskId }) { TagView(it.id, it.name, it.color) }
-        private val projects = tasks.filter { it.parentId == null && it.kind != null }.associateBy { it.id }
+        private val projects = tasks.filter { it.parentId == null && it.kind in Task.KINDS }.associateBy { it.id }
 
         /** Num passo de projeto, as tags do projeto valem também (o contexto vem dele). */
         private fun tagsOf(t: Task): List<TagView> {
             val own = tags[t.id].orEmpty()
             val inherited = t.parentId?.let(projects::get)?.let { tags[it.id] }.orEmpty()
             return (own + inherited).distinctBy { it.id }.sortedBy { it.name.lowercase() }
+        }
+
+        /** As filhas à vista. Numa lista: os itens por comprar na ordem, depois os marcados (o último marcado primeiro). */
+        private fun subtasksOf(t: Task): List<Task> {
+            val cs = children[t.id].orEmpty()
+            if (t.kind != Task.KIND_LIST) return cs.filter { it.kind != Task.KIND_STAGE }
+            val (bought, open) = cs.filter { !it.later }.partition { it.completedAt != null }
+            return open + bought.sortedByDescending { it.completedAt }
         }
 
         fun of(t: Task): TaskView = TaskView(
@@ -136,13 +156,18 @@ object TaskBoard {
             completedAt = t.completedAt,
             overdue = t.completedAt == null && t.dueDate != null && t.dueDate < day,
             tags = tagsOf(t),
-            subtasks = children[t.id].orEmpty().filter { it.kind != Task.KIND_STAGE }.map(::of),
+            subtasks = subtasksOf(t).map(::of),
             kind = t.kind,
             client = t.client,
             later = t.later,
             project = t.parentId?.let(projects::get)?.title,
             stageId = stageOf[t.id],
             stages = children[t.id].orEmpty().filter { it.kind == Task.KIND_STAGE }.map(::of),
+            quantity = t.quantity,
+            url = t.url,
+            domain = t.url?.let(UrlNorm::domainOf),
+            history = if (t.kind != Task.KIND_LIST) emptyList()
+            else children[t.id].orEmpty().filter { it.later }.sortedBy { it.title.lowercase() }.map(::of),
         )
     }
 }

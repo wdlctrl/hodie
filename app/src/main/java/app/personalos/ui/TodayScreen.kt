@@ -63,6 +63,7 @@ import java.time.LocalDate
 val MODULE_LABEL = linkedMapOf(
     Capture.MODULE_TASK to "Tasks", Capture.MODULE_BOOK to "Livros",
     Capture.MODULE_LINK to "Links", Capture.MODULE_HABIT to "Hábitos",
+    Capture.MODULE_LIST to "Listas",
 )
 
 /** "sex 04/12 · 10:00", "sem data · Backlog", "Frank Herbert"… */
@@ -76,6 +77,7 @@ fun inboxDetail(item: InboxItem, today: LocalDate): String = when (item.module) 
     ).joinToString(" · ")
     Capture.MODULE_BOOK -> item.author ?: "na fila de leitura"
     Capture.MODULE_HABIT -> "novo hábito diário"
+    Capture.MODULE_LIST -> listOfNotNull(item.list ?: "lista padrão", item.title.ifEmpty { null }).joinToString(" · ")
     else -> item.domain.orEmpty()
 }
 
@@ -217,7 +219,7 @@ fun CaptureField(
         ) {
             Text(">", style = mono(14, Pal.accent), modifier = Modifier.padding(end = 10.dp))
             Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-                if (text.isEmpty()) Text("capturar tarefa, link, l: livro, h: hábito", style = mono(14, Pal.box), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (text.isEmpty()) Text("capturar tarefa, link, l: livro, h: hábito, c: compras", style = mono(14, Pal.box), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(
                     value = text,
                     onValueChange = onText,

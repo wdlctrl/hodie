@@ -28,7 +28,7 @@ data class TaskInput(
     val remind: Boolean = false,
     val tags: List<String> = emptyList(),
     val parentId: Long? = null,
-    /** "task", "project" ou "area". null = não muda (numa tarefa nova, tarefa). */
+    /** "task", "project", "area" ou "list" (só ao criar). null = não muda (numa tarefa nova, tarefa). */
     val kind: String? = null,
     /** Cliente do projeto. null = não muda; "" apaga. */
     val client: String? = null,
@@ -76,9 +76,16 @@ class TaskRepository(
             if (clean.parentId != null) {
                 val parent = dao.get(clean.parentId) ?: throw BadInput("Tarefa mãe não existe.")
                 if (parent.parentId != null) throw BadInput("Subtarefa não pode ter subtarefas.")
+                if (parent.kind == Task.KIND_LIST) throw BadInput("Item de lista entra pela própria lista.")
                 if (stage && parent.kind == null) throw BadInput("Etapa só dentro de um projeto.")
             } else if (stage) throw BadInput("Etapa só dentro de um projeto.")
             val t = now()
+            if (clean.kind == Task.KIND_LIST) {
+                if (clean.parentId != null) throw BadInput("Subtarefa não pode virar lista.")
+                return@withTransaction dao.insert(
+                    Task(title = clean.title, notes = clean.notes, position = dao.nextPosition(null), createdAt = t, updatedAt = t, kind = Task.KIND_LIST),
+                )
+            }
             val id = dao.insert(
                 Task(
                     parentId = clean.parentId,
@@ -109,8 +116,9 @@ class TaskRepository(
         val clean = validate(input)
         db.withTransaction {
             val old = dao.get(id) ?: return@withTransaction null
-            // Etapa: só o nome muda.
-            if (old.kind == Task.KIND_STAGE) {
+            if (isListItem(old)) throw BadInput("Item de lista se edita na própria lista.")
+            // Etapa e lista: só o nome (e a nota) muda.
+            if (old.kind == Task.KIND_STAGE || old.kind == Task.KIND_LIST) {
                 dao.update(old.copy(title = clean.title, notes = clean.notes, updatedAt = now()))
                 return@withTransaction Unit
             }
@@ -141,7 +149,7 @@ class TaskRepository(
     /** Projeto para depois (sai dos ativos) ou de volta. */
     suspend fun setLater(id: Long, later: Boolean): TaskView? {
         val old = dao.get(id) ?: return null
-        if (old.kind == null) throw BadInput("Só projeto pode ficar para depois.")
+        if (old.kind !in Task.KINDS) throw BadInput("Só projeto pode ficar para depois.")
         if (old.later != later) dao.update(old.copy(later = later, updatedAt = now()))
         return get(id)
     }
@@ -186,6 +194,7 @@ class TaskRepository(
     private fun projectKind(kind: String?, parentId: Long?): String? = when (kind) {
         null, "", "task" -> null
         Task.KIND_STAGE -> throw BadInput("Etapa não vira outra coisa.")
+        Task.KIND_LIST -> throw BadInput("Tarefa ou projeto não vira lista.")
         !in Task.KINDS -> throw BadInput("Tipo inválido: $kind")
         else -> if (parentId != null) throw BadInput("Subtarefa não pode virar projeto.") else kind
     }
@@ -193,6 +202,7 @@ class TaskRepository(
     /** Muda só a data (o planejar: hoje, amanhã, de volta à lista). Sem data, sai a hora também. */
     suspend fun setDue(id: Long, date: String?): Boolean {
         val old = dao.get(id) ?: return false
+        if (old.kind == Task.KIND_LIST || isListItem(old)) throw BadInput("Lista e item de lista não têm data.")
         if (old.dueDate == date) return true
         dao.update(old.copy(dueDate = date, dueTime = if (date == null) null else old.dueTime, updatedAt = now()))
         onChanged()
@@ -208,6 +218,7 @@ class TaskRepository(
         val nextId = db.withTransaction {
             val task = dao.get(id) ?: return@withTransaction null
             if (task.kind == Task.KIND_STAGE) throw BadInput("Etapa não se conclui: ela fecha quando os passos dela acabam.")
+            if (task.kind == Task.KIND_LIST) throw BadInput("Lista não se conclui: marque os itens.")
             if (done == (task.completedAt != null)) return@withTransaction 0L
             val t = now()
             dao.update(task.copy(completedAt = if (done) t else null, updatedAt = t))
@@ -246,6 +257,8 @@ class TaskRepository(
         dao.clearTags(taskId)
         for (name in names) dao.addTag(TaskTag(taskId, tagId(name)))
     }
+
+    private suspend fun isListItem(t: Task): Boolean = t.parentId?.let { dao.get(it) }?.kind == Task.KIND_LIST
 
     /** Acha a tag pelo nome (sem diferenciar maiúsculas) ou cria. */
     suspend fun tagId(name: String, color: String? = null): Long {

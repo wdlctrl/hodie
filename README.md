@@ -26,7 +26,7 @@ O celular é o servidor. Os dados ficam num banco SQLite no aparelho, sem nuvem,
 | **hábitos** | Sim/não ou numéricos, com frequência diária, semanal ou em dias certos. Mostra sequências, estabilidade e calendário. Hábitos ocultos continuam contando, mas o nome não aparece em lugar nenhum. |
 | **livros** | Estantes lendo, próximos e lidos, com capas, notas em meias estrelas e tags. |
 | **links** | Não lidos e arquivados. URLs ficam sem rastreadores, e o título e o ícone do site são buscados sozinhos. |
-| **inbox** | Um campo para capturar qualquer coisa: `l:` vai para livros, `h:` para hábitos, uma URL para links e o resto para tasks, com a data lida do texto ("amanhã", "todo dia 7"). Também recebe o "Compartilhar" do Android. |
+| **inbox** | Um campo para capturar qualquer coisa: `l:` vai para livros, `h:` para hábitos, `c:` para a lista de compras, uma URL para links e o resto para tasks, com a data lida do texto ("amanhã", "todo dia 7"). Também recebe o "Compartilhar" do Android. |
 
 <p align="center"><img src="docs/painel-planejar.png" alt="Planejar o dia: à esquerda o que falta distribuir, à direita os blocos de hoje" width="100%"></p>
 

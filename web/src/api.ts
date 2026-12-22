@@ -52,8 +52,8 @@ export interface Task {
   overdue: boolean
   tags: Tag[]
   subtasks: Task[]
-  /** 'project' ou 'area' num projeto, 'stage' numa etapa; null numa tarefa. */
-  kind: ProjectKind | 'stage' | null
+  /** 'project' ou 'area' num projeto, 'stage' numa etapa, 'list' numa lista; null numa tarefa. */
+  kind: ProjectKind | 'stage' | 'list' | null
   client: string | null
   later: boolean
   /** Num passo de projeto, o título do projeto. */
@@ -62,6 +62,12 @@ export interface Task {
   stageId: number | null
   /** Num projeto, as etapas na ordem. */
   stages: Task[]
+  /** Item de lista. */
+  quantity: string | null
+  url: string | null
+  domain: string | null
+  /** Numa lista, os itens já usados que estão fora dela (sugestões). */
+  history: Task[]
 }
 
 export type ProjectKind = 'project' | 'area'
@@ -75,6 +81,8 @@ export interface TaskLists {
   done: Task[]
   /** Projetos e áreas (abertos e concluídos), com os passos em subtasks. */
   projects: Task[]
+  /** Listas de compras: itens em subtasks (marcados no fim), sugestões em history. */
+  lists: Task[]
 }
 
 export interface TaskInput {
@@ -88,7 +96,7 @@ export interface TaskInput {
   tags?: string[]
   parentId?: number | null
   /** 'task', 'project' ou 'area'; sem o campo, não muda. */
-  kind?: 'task' | ProjectKind | 'stage'
+  kind?: 'task' | ProjectKind | 'stage' | 'list'
   /** Sem o campo, não muda; '' apaga. */
   client?: string
   later?: boolean
@@ -98,7 +106,7 @@ export interface TaskInput {
 
 export interface Material { links: LinkItem[]; books: Book[] }
 
-export type Module = 'task' | 'book' | 'habit' | 'link'
+export type Module = 'task' | 'book' | 'habit' | 'link' | 'list'
 
 export interface InboxItem {
   module: Module
@@ -110,6 +118,8 @@ export interface InboxItem {
   domain: string | null
   recurrenceLabel: string | null
   remind: boolean
+  /** Lista que recebe os itens; null na prévia = a padrão. */
+  list: string | null
 }
 
 export interface CaptureResult {
@@ -473,6 +483,10 @@ export const api = {
   setLater: (id: number, later: boolean) => send<Task>('POST', `/api/tasks/${id}/later`, { later }),
   deleteTask: (id: number) => send<void>('DELETE', `/api/tasks/${id}`),
   moveTask: (id: number, delta: number) => send<TaskLists>('POST', `/api/tasks/${id}/move`, { delta }),
+  addToList: (id: number, text: string) => send<Task>('POST', `/api/lists/${id}/items`, { text }),
+  clearBought: (id: number) => send<Task>('POST', `/api/lists/${id}/clear`),
+  editItem: (id: number, i: { name: string; quantity: string | null; url: string | null }) => send<Task>('PUT', `/api/lists/items/${id}`, i),
+  setOnList: (id: number, on: boolean) => send<Task>('POST', `/api/lists/items/${id}/onlist`, { on }),
   material: (id: number) => send<Material>('GET', `/api/tasks/${id}/material`),
   linkMaterial: (id: number, r: { linkId?: number; url?: string }) => send<Material>('POST', `/api/tasks/${id}/material/links`, r),
   unlinkMaterial: (id: number, linkId: number) => send<Material>('DELETE', `/api/tasks/${id}/material/links/${linkId}`),

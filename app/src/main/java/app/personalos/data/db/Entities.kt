@@ -28,6 +28,8 @@ data class Capture(
         const val MODULE_BOOK = "book"
         const val MODULE_HABIT = "habit"
         const val MODULE_LINK = "link"
+        /** Itens numa lista; target_id é a lista. */
+        const val MODULE_LIST = "list"
         const val ORIGIN_APP = "app"
         const val ORIGIN_WEB = "web"
         const val ORIGIN_SHARE = "share"
@@ -68,17 +70,26 @@ data class Task(
     /**
      * v7. null = tarefa · "project" (tem fim, mostra progresso) · "area" (contínua, sem %), só sem parent_id.
      * "stage" = etapa: filha de um projeto, só um título. Os passos que vêm depois dela, na ordem, são dela.
+     * "list" = lista de compras, só sem parent_id. Os itens são as filhas (veja [app.personalos.data.tasks.ListRepository]).
      */
     val kind: String? = null,
     /** v7. Cliente do projeto (agrupa na lista: contexto › cliente › projeto). */
     val client: String? = null,
-    /** v7. Projeto para depois: sai dos ativos e o próximo passo não é sugerido. */
+    /**
+     * v7. Projeto para depois: sai dos ativos e o próximo passo não é sugerido.
+     * Num item de lista: está fora da lista, guardado como sugestão.
+     */
     @ColumnInfo(defaultValue = "0") val later: Boolean = false,
+    /** v9. Item de lista: quantidade em texto livre ("2", "1 kg"). */
+    val quantity: String? = null,
+    /** v9. Item de lista: endereço do produto. */
+    val url: String? = null,
 ) {
     companion object {
         const val KIND_PROJECT = "project"
         const val KIND_AREA = "area"
         const val KIND_STAGE = "stage"
+        const val KIND_LIST = "list"
         /** Tipos de projeto (primeiro nível). */
         val KINDS = setOf(KIND_PROJECT, KIND_AREA)
     }

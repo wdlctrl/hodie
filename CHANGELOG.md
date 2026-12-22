@@ -1,5 +1,13 @@
 # Changelog
 
+## Próxima versão
+
+**Listas**
+- Listas de compras em Tasks: mercado, farmácia, casa. Cada item tem nome, quantidade e link opcionais. Não entram na Hoje, no Backlog, no planejar nem nos avisos.
+- O item marcado fica riscado no fim da lista até [limpar comprados]. Depois vira sugestão, com a última quantidade e o link.
+- Inbox: `c: leite 2, pão` vai para a lista padrão (mercado) e `c farmácia: dipirona` para outra, criada se não existe.
+- Banco v9: `tasks.quantity` e `tasks.url`.
+
 ## 202612.1 — 14/12/2026
 
 A partir desta, as versões seguem `AAAAMM.N`.

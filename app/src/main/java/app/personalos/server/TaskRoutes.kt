@@ -60,6 +60,7 @@ class PanelData(
     val plan: app.personalos.data.blocks.PlanRepository? = null,
     val backup: app.personalos.export.AutoBackup? = null,
     val material: app.personalos.data.tasks.ProjectMaterial? = null,
+    val lists: app.personalos.data.tasks.ListRepository? = null,
 )
 
 @Serializable data class AgendaCalendars(val permission: Boolean, val calendars: List<app.personalos.data.agenda.CalendarInfo>)
@@ -82,6 +83,8 @@ class PanelData(
 @Serializable data class MoveRequest(val module: String)
 @Serializable data class DoneRequest(val done: Boolean = true)
 @Serializable data class LaterRequest(val later: Boolean = true)
+@Serializable data class ListAddRequest(val text: String)
+@Serializable data class OnListRequest(val on: Boolean = true)
 @Serializable data class MoveStepRequest(val delta: Int)
 
 internal fun Route.dataRoutes(data: PanelData) {
@@ -212,6 +215,28 @@ internal fun Route.dataRoutes(data: PanelData) {
     post("/tasks/{id}/move") {
         if (!tasks.move(call.id(), call.receive<MoveStepRequest>().delta)) throw NoSuchElementException()
         call.respond(tasks.lists())
+    }
+
+    // ---- Listas ---- (criar, renomear e apagar a lista, e marcar ou apagar um item, são os de /tasks)
+    post("/lists/{id}/items") {
+        val lists = data.lists ?: throw NoSuchElementException()
+        lists.add(call.id(), call.receive<ListAddRequest>().text)
+        call.respond(tasks.get(call.id()) ?: throw NoSuchElementException())
+    }
+    post("/lists/{id}/clear") {
+        val lists = data.lists ?: throw NoSuchElementException()
+        lists.clearBought(call.id())
+        call.respond(tasks.get(call.id()) ?: throw NoSuchElementException())
+    }
+    put("/lists/items/{id}") {
+        val lists = data.lists ?: throw NoSuchElementException()
+        lists.edit(call.id(), call.receive<app.personalos.data.tasks.ItemInput>())
+        call.respond(tasks.get(call.id()) ?: throw NoSuchElementException())
+    }
+    post("/lists/items/{id}/onlist") {
+        val lists = data.lists ?: throw NoSuchElementException()
+        lists.setOnList(call.id(), call.receive<OnListRequest>().on)
+        call.respond(tasks.get(call.id()) ?: throw NoSuchElementException())
     }
 
     // ---- Material do projeto ----

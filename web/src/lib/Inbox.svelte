@@ -63,7 +63,7 @@
   <label for="capw" class="label">Inbox</label>
   <div class="field">
     <input id="capw" bind:this={input} bind:value={text} oninput={onInput} autocomplete="off"
-      placeholder="Capturar… (URL, l:, h:, ou uma tarefa com data)" />
+      placeholder="Capturar… (URL, l:, h:, c:, ou uma tarefa com data)" />
     <kbd>Enter</kbd>
     <button type="submit" class="primary">Salvar</button>
   </div>

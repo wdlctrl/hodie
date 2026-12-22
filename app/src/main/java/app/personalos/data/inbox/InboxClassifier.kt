@@ -4,13 +4,16 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
+import app.personalos.data.tasks.ItemInput
+import app.personalos.data.tasks.ItemParser
 import app.personalos.data.tasks.Recurrence
 
 /**
  * Regras da Omni-Inbox (decididas em 03/12/2026), nesta ordem:
- * 1. contém URL                  → Link
- * 2. prefixo "t:", "l:" ou "h:" → Task, Livro ("Título - Autor") ou Hábito
- * 3. o resto                     → Task, extraindo data/hora em português
+ * 1. prefixo "c:" ou "c farmácia:" → itens numa lista (uma URL ali é o link do item)
+ * 2. contém URL                  → Link
+ * 3. prefixo "t:", "l:" ou "h:" → Task, Livro ("Título - Autor") ou Hábito
+ * 4. o resto                     → Task, extraindo data/hora em português
  *
  * Na tarefa, também lê a repetição ("todo dia 7", "todo mês", "toda segunda",
  * "semanal", "diária", "todo ano") e, no fim do texto, "avisar" (liga o aviso);
@@ -24,6 +27,8 @@ object InboxClassifier {
         data class Link(val url: String, val note: String?) : Result
         data class Book(val title: String, val author: String?) : Result
         data class Habit(val name: String) : Result
+        /** [list] null = a lista padrão. */
+        data class Shopping(val list: String?, val items: List<ItemInput>) : Result
         data class Task(
             val title: String,
             val dueDate: LocalDate?,
@@ -36,15 +41,34 @@ object InboxClassifier {
     private val URL = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
     private val PREFIX = Regex("""^\s*([tlh])\s*:\s*""", RegexOption.IGNORE_CASE)
 
-    fun classify(raw: String, today: LocalDate): Result {
-        val text = raw.trim()
+    /**
+     * "c:" ou "c nome:". O ":" de uma hora ("c médico 14:30") ou de um endereço ("c https://…") não conta.
+     */
+    private val LIST_PREFIX = Regex("""^\s*c(?:\s+(\p{L}[^:\n,]{0,59}?))?\s*:(?!//)(?!(?<=\d:)\d)\s*""", RegexOption.IGNORE_CASE)
 
+    fun classify(raw: String, today: LocalDate): Result {
+        if (LIST_PREFIX.containsMatchIn(raw)) return shoppingOf(raw)
+        return linkOf(raw) ?: classifyText(raw.trim(), today)
+    }
+
+    /** Lê o texto como itens de lista, com ou sem o prefixo "c:". */
+    fun shoppingOf(raw: String): Result.Shopping {
+        val m = LIST_PREFIX.find(raw) ?: return Result.Shopping(null, ItemParser.parse(stripPrefix(raw)))
+        return Result.Shopping(m.groupValues[1].trim().ifEmpty { null }, ItemParser.parse(raw.substring(m.range.last + 1)))
+    }
+
+    /** O texto como link, se tiver uma URL. */
+    fun linkOf(raw: String): Result.Link? {
+        val text = raw.replaceFirst(LIST_PREFIX, "").trim()
         URL.find(text)?.let { m ->
             val url = m.value.trimEnd('.', ',', ';', ')', '!', '?')
             val note = text.removeRange(m.range).trim().ifBlank { null }
             return Result.Link(url, note)
         }
+        return null
+    }
 
+    private fun classifyText(text: String, today: LocalDate): Result {
         PREFIX.find(text)?.let { m ->
             val body = text.substring(m.range.last + 1).trim()
             return when (m.groupValues[1].lowercase()) {
@@ -57,8 +81,11 @@ object InboxClassifier {
         return parseTask(text, today)
     }
 
-    /** Texto sem o prefixo "t:"/"l:"/"h:", para quando o módulo é escolhido à mão. */
-    fun stripPrefix(raw: String): String = raw.trim().replaceFirst(PREFIX, "").trim()
+    /** Texto sem o prefixo ("t:", "l:", "h:", "c:", "c nome:"), para quando o módulo é escolhido à mão. */
+    fun stripPrefix(raw: String): String {
+        val text = raw.trim()
+        return text.replaceFirst(if (LIST_PREFIX.containsMatchIn(text)) LIST_PREFIX else PREFIX, "").trim()
+    }
 
     fun bookOf(raw: String): Result.Book {
         val parts = stripPrefix(raw).split(" - ", limit = 2)

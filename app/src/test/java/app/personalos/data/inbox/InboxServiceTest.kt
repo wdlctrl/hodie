@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class InboxServiceTest {
     private val t = TestDb()
-    private val inbox = InboxService(t.db, t.tasks, now = { t.now })
+    private val inbox = InboxService(t.db, t.tasks, t.lists, now = { t.now })
     private val w get() = t.db.openHelper.writableDatabase
 
     @After fun close() = t.close()
@@ -76,5 +76,54 @@ class InboxServiceTest {
         assertEquals("habit", inbox.preview("h: Ler")!!.module)
         assertNull(inbox.preview("   "))
         assertEquals(0, count("captures"))
+    }
+
+    private fun open(listId: Long) = io { t.tasks.get(listId) }!!.subtasks.filter { it.completedAt == null }.map { it.title to it.quantity }
+
+    @Test fun lista_padrao_e_lista_com_nome() {
+        val r = io { inbox.capture("c: leite 2, pão, café", "app") }
+        assertEquals(InboxItem("list", "leite 2, pão, café", list = "mercado"), r.item)
+        assertEquals(listOf("leite" to "2", "pão" to null, "café" to null), open(r.targetId))
+        val f = io { inbox.capture("c Farmácia: dipirona https://loja.example.com/d", "web") }
+        assertEquals("Farmácia", f.item.list)
+        // Não virou link: a URL é do item.
+        assertEquals(0, count("links"))
+        assertEquals("https://loja.example.com/d", io { t.tasks.get(f.targetId) }!!.subtasks.single().url)
+        // Renomear a padrão não faz nascer outra "mercado".
+        io { t.tasks.update(r.targetId, app.personalos.data.tasks.TaskInput("compras do mês")) }
+        assertEquals("compras do mês", io { inbox.capture("c: ovo", "app") }.item.list)
+        assertEquals(2, io { t.tasks.lists() }.lists.size)
+        try { io { inbox.capture("c: ", "app") }; fail() } catch (e: BadInput) {}
+    }
+
+    @Test fun desfazer_devolve_a_lista_como_estava() {
+        val first = io { inbox.capture("c: leite 2, pão", "app") }
+        val leite = io { t.tasks.get(first.targetId) }!!.subtasks.first()
+        io { t.tasks.setDone(leite.id, true); t.lists.clearBought(first.targetId) }
+        // leite volta das sugestões, pão muda de quantidade, ovo é novo.
+        val again = io { inbox.capture("c: leite 3, pão 5, ovo", "app") }
+        assertEquals(setOf("leite" to "3", "pão" to "5", "ovo" to null), open(again.targetId).toSet())
+        io { inbox.undo(again.captureId) }
+        assertEquals(listOf("pão" to null), open(first.targetId))
+        assertEquals("2", io { t.tasks.get(first.targetId) }!!.history.single().quantity)
+        // Uma lista criada só pela captura some com ela.
+        val typo = io { inbox.capture("c farmacea: dipirona", "app") }
+        io { inbox.undo(typo.captureId) }
+        assertNull(io { t.tasks.get(typo.targetId) })
+    }
+
+    @Test fun alterar_de_e_para_lista() {
+        val r = io { inbox.capture("leite, pão", "app") }
+        assertEquals("task", r.item.module)
+        val l = io { inbox.move(r.captureId, "list") }
+        assertEquals("mercado", l.item.list)
+        assertNull(io { t.tasks.get(r.targetId) })
+        assertEquals(2, open(l.targetId).size)
+        val back = io { inbox.move(r.captureId, "task") }
+        assertEquals("leite, pão", back.item.title)
+        assertNull(io { t.tasks.get(l.targetId) })
+        // O prefixo sai do título, e o link de um item pode virar Link.
+        val c = io { inbox.capture("c farmácia: dipirona https://example.com/d", "app") }
+        assertEquals(InboxItem("link", "dipirona", url = "https://example.com/d", domain = "example.com"), io { inbox.move(c.captureId, "link") }.item)
     }
 }

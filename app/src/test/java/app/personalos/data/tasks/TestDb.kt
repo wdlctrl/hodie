@@ -20,6 +20,7 @@ class TestDb {
     var changes = 0
     val zone: ZoneId = ZoneOffset.UTC
     val tasks = TaskRepository(db, now = { now }, zone = { zone }, onChanged = { changes++ })
+    val lists = ListRepository(db, now = { now })
     val habits = app.personalos.data.habits.HabitRepository(db, now = { now }, zone = { zone }, onChanged = { changes++ })
     val coversDir: java.io.File = java.nio.file.Files.createTempDirectory("covers").toFile()
     val books = app.personalos.data.books.BookRepository(db, coversDir, now = { now }, zone = { zone })

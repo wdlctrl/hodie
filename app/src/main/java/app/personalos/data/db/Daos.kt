@@ -88,6 +88,9 @@ interface TaskDao {
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM tasks WHERE parent_id IS :parentId")
     suspend fun nextPosition(parentId: Long?): Int
 
+    @Query("SELECT DISTINCT url FROM tasks WHERE url IS NOT NULL")
+    suspend fun urls(): List<String>
+
     @Query("DELETE FROM task_tags WHERE task_id = :taskId")
     suspend fun clearTags(taskId: Long)
 

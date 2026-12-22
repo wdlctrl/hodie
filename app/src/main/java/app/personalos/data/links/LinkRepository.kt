@@ -170,11 +170,7 @@ class LinkRepository(
     private fun validate(i: LinkInput): LinkInput {
         val raw = i.url.trim()
         if (raw.isEmpty()) throw BadInput("Falta o endereço.")
-        val withScheme = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(raw)) raw else "https://$raw"
-        if (!withScheme.startsWith("http://", true) && !withScheme.startsWith("https://", true)) throw BadInput("Só endereços http(s).")
-        val url = UrlNorm.normalize(withScheme)
-        if (url.length > 2000) throw BadInput("Endereço longo demais.")
-        if (runCatching { java.net.URI(url).host }.getOrNull().isNullOrEmpty()) throw BadInput("Endereço inválido.")
+        val url = webUrl(raw)
         if (i.status != Link.STATUS_UNREAD && i.status != Link.STATUS_ARCHIVED) throw BadInput("Situação inválida.")
         val tags = i.tags.map { it.trim().removePrefix("#").trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         if (tags.any { it.length > 50 }) throw BadInput("Tag longa demais.")
@@ -185,6 +181,16 @@ class LinkRepository(
             tags = tags,
         )
     }
+}
+
+/** Endereço http(s) conferido e normalizado; "loja.com/x" ganha o https. */
+internal fun webUrl(raw: String): String {
+    val withScheme = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(raw)) raw else "https://$raw"
+    if (!withScheme.startsWith("http://", true) && !withScheme.startsWith("https://", true)) throw BadInput("Só endereços http(s).")
+    val url = UrlNorm.normalize(withScheme)
+    if (url.length > 2000) throw BadInput("Endereço longo demais.")
+    if (runCatching { java.net.URI(url).host }.getOrNull().isNullOrEmpty()) throw BadInput("Endereço inválido.")
+    return url
 }
 
 /**
@@ -213,7 +219,7 @@ class LinkEnricher(
                         ?.let { PageParser.title(PageParser.text(it.body, it.contentType)) }
                     if (title != null) dao.fillTitle(l.id, title) else failedTitles += l.id
                 }
-                for (domain in dao.domains()) {
+                for (domain in (dao.domains() + db.tasks().urls().map(UrlNorm::domainOf)).distinct()) {
                     if (icons.file(domain) != null || icons.missing(domain, now())) continue
                     fetchIcon(domain, pages)
                 }

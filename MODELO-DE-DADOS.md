@@ -25,16 +25,17 @@ Registro de cada captura. É o que permite o "Alterar" do toast mover o item par
 | :--- | :--- | :--- |
 | id | INTEGER PK | |
 | raw_text | TEXT | Texto exatamente como foi digitado ou compartilhado |
-| module | TEXT | `task` · `book` · `habit` · `link` |
-| target_id | INTEGER | id do registro criado na tabela do módulo |
+| module | TEXT | `task` · `book` · `habit` · `link` · `list` |
+| target_id | INTEGER | id do registro criado na tabela do módulo (em `list`, a lista que recebeu os itens) |
 | origin | TEXT | `app` · `web` · `share` (intent do Android) |
 | created_at | INTEGER | |
 
 **Regras de classificação** (decididas em 03/12/2026, nesta ordem):
-1. Contém URL → `link`
-2. Começa com `l:` → `book` (o texto depois do prefixo vira o título)
-3. Começa com `h:` → `habit`
-4. Qualquer outro texto (ou com `t:`) → `task`, com a data e a hora extraídas se houver (`hoje`, `amanhã`, `sexta`, `14:00`, `12/12`)
+1. Começa com `c:` ou `c nome:` → `list` (22/12/2026): itens na lista padrão ou na lista com esse nome, criada se não existe. Uma URL ali é o link do item. O `:` de uma hora (`c médico 14:30`) ou de um endereço não conta
+2. Contém URL → `link`
+3. Começa com `l:` → `book` (o texto depois do prefixo vira o título)
+4. Começa com `h:` → `habit`
+5. Qualquer outro texto (ou com `t:`) → `task`, com a data e a hora extraídas se houver (`hoje`, `amanhã`, `sexta`, `14:00`, `12/12`)
 
 Na tarefa, a Inbox também lê:
 - A repetição: `todo dia 7` (mensal no dia 7, começando no próximo dia 7), `todo mês`/`mensal`, `toda segunda`, `toda semana`/`semanal`, `todo dia`/`diária`, `todo ano`/`anual`.
@@ -62,9 +63,11 @@ Na tarefa, a Inbox também lê:
 | position | INTEGER | Ordem manual dentro da lista |
 | created_at, updated_at | INTEGER | |
 | source, source_id | TEXT NULL | |
-| kind | TEXT NULL | v7. `NULL` tarefa · `project` (tem fim, mostra progresso) · `area` (contínua, sem %), só no primeiro nível · `stage` (etapa, filha de um projeto) |
+| kind | TEXT NULL | v7. `NULL` tarefa · `project` (tem fim, mostra progresso) · `area` (contínua, sem %), só no primeiro nível · `stage` (etapa, filha de um projeto) · `list` (lista de compras, só no primeiro nível) |
 | client | TEXT NULL | v7. Cliente do projeto; agrupa na lista |
-| later | INTEGER | v7. 0/1: projeto para depois (sai dos ativos, o próximo passo não é sugerido) |
+| later | INTEGER | v7. 0/1: projeto para depois (sai dos ativos, o próximo passo não é sugerido). Num item de lista: está fora da lista, guardado como sugestão |
+| quantity | TEXT NULL | v9. Item de lista: quantidade, texto livre (`2`, `1 kg`) |
+| url | TEXT NULL | v9. Item de lista: endereço do produto |
 
 **Projetos** (decidido em 04/12/2026): um projeto é uma tarefa de primeiro nível com `kind`. Os passos são as subtarefas (`parent_id`).
 - Hierarquia na lista: contexto (a primeira tag do projeto, ex.: `gng`, `estudos`) › cliente › projeto › passos.
@@ -76,6 +79,14 @@ Na tarefa, a Inbox também lê:
 - **Etapas** (06/12/2026): uma etapa é uma filha do projeto com `kind = 'stage'`, só com título. Ela não tem data, não se conclui e não aparece nas listas. Os passos que vêm depois dela, na ordem (`position`), são dela; os de antes da primeira etapa ficam sem etapa. Por isso mudar um passo de etapa é só mudar a ordem. Tirar uma etapa não apaga os passos, que passam para a etapa de cima. Um projeto que volta a ser tarefa perde as etapas.
 - **Ordem** (06/12/2026): passos e etapas sobem e descem um lugar por vez entre os abertos (`POST /api/tasks/{id}/move`). Os passos feitos ficam onde estão.
 - **Material** (06/12/2026): links e livros ligados a um projeto ou área, em `project_links` e `project_books`.
+
+**Listas de compras** (decidido em 04/12/2026, feito em 22/12/2026): uma lista é uma tarefa de primeiro nível com `kind = 'list'`; os itens são as filhas.
+- Um item está por comprar, comprado (`completed_at`) ou fora da lista (`later = 1`), como sugestão. [limpar comprados] passa os comprados para sugestão.
+- Cada nome existe uma vez por lista, sem diferenciar maiúsculas nem acentos. Escrever de novo traz o mesmo item, com a última quantidade e o link, se não vierem outros.
+- Lista e itens não têm data, aviso nem repetição, e não entram nas listas de tarefas, na Hoje nem no planejar. Uma tarefa não vira lista, nem o contrário.
+- Separam itens: vírgula, `;` e quebra de linha. A quantidade é lida de `2x leite`, `leite 2`, `arroz 5 kg`, `3 pacotes de café`. `mg` não conta (é dose).
+- A lista padrão da Inbox fica em `settings.default_list` (o id, para valer depois de renomeada). Na primeira vez é a "mercado".
+- "Desfazer" e "Alterar" devolvem a lista como estava, enquanto o app está vivo.
 
 **Lembretes** (decidido em 03/12/2026): não são um módulo; são tarefas com `remind = 1`.
 - O caso de uso é lembrar de pagar contas num dia: tarefa recorrente (ex.: `FREQ=MONTHLY;BYMONTHDAY=10`) com a tag `contas`.

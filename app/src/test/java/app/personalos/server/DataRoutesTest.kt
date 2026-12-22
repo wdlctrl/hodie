@@ -51,10 +51,11 @@ class DataRoutesTest {
                 writeExport = {},
                 readAsset = { null },
                 data = PanelData(
-                    t.tasks, InboxService(t.db, t.tasks, now = { t.now }), TasksOrgImporter(t.db, now = { t.now }, zone = t.zone),
+                    t.tasks, InboxService(t.db, t.tasks, t.lists, now = { t.now }), TasksOrgImporter(t.db, now = { t.now }, zone = t.zone),
                     t.habits, LoopImporter(t.db, now = { t.now }), File("build/tmp/import"),
                     t.books, OpenReadsImporter(t.db, t.coversDir, now = { t.now }, zone = { t.zone }),
                     t.links, DeeprImporter(t.db, now = { t.now }, zone = { t.zone }), FaviconStore(File(t.coversDir, "favicons")),
+                    lists = t.lists,
                 ),
             )
         }
@@ -212,5 +213,28 @@ class DataRoutesTest {
         assertEquals(HttpStatusCode.NotFound, client.get("/api/favicons/..%2Fx") { header(HttpHeaders.Cookie, cookie) }.status)
         val bad = client.post("/api/import/deepr") { header(HttpHeaders.Cookie, cookie); setBody("a,b\n1,2") }
         assertEquals(HttpStatusCode.BadRequest, bad.status)
+    }
+
+    @Test fun listas_pela_api() = test { cookie ->
+        suspend fun send(path: String, body: String) = client.post(path) {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json); setBody(body)
+        }
+        val id = obj(send("/api/tasks", """{"title":"mercado","kind":"list"}""").bodyAsText()).str("id")
+        val l = obj(send("/api/lists/$id/items", """{"text":"leite 2, pão"}""").bodyAsText())
+        val leite = l["subtasks"]!!.jsonArray[0].jsonObject
+        assertEquals("2", leite.str("quantity"))
+        send("/api/tasks/${leite.str("id")}/done", """{"done":true}""")
+        val c = obj(send("/api/lists/$id/clear", "{}").bodyAsText())
+        assertEquals(1, c["subtasks"]!!.jsonArray.size)
+        assertEquals("leite", c["history"]!!.jsonArray.single().jsonObject.str("title"))
+        assertEquals(HttpStatusCode.OK, send("/api/lists/items/${leite.str("id")}/onlist", """{"on":true}""").status)
+        val put = client.put("/api/lists/items/${leite.str("id")}") {
+            header(HttpHeaders.Cookie, cookie); contentType(ContentType.Application.Json); setBody("""{"name":"leite","url":"javascript://x"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, put.status)
+        assertEquals(HttpStatusCode.NotFound, send("/api/lists/999/items", """{"text":"x"}""").status)
+        val lists = obj(client.get("/api/tasks") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        assertEquals(2, lists["lists"]!!.jsonArray.single().jsonObject["subtasks"]!!.jsonArray.size)
+        assertEquals(0, lists["backlog"]!!.jsonArray.size)
     }
 }

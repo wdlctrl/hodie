@@ -40,7 +40,7 @@ import app.personalos.data.tasks.TaskLists
 import app.personalos.data.tasks.TaskView
 import java.time.LocalDate
 
-private val TABS = listOf("hoje" to "Hoje", "prox" to "Próximos", "backlog" to "Backlog", "projetos" to "Projetos", "feitas" to "Concluídas")
+private val TABS = listOf("hoje" to "Hoje", "prox" to "Próximos", "backlog" to "Backlog", "projetos" to "Projetos", "listas" to "Listas", "feitas" to "Concluídas")
 
 /** Grupos de uma aba, na ordem em que aparecem. */
 fun taskGroups(l: TaskLists, tab: String, today: LocalDate): List<Pair<String, List<TaskView>>> = when (tab) {
@@ -55,6 +55,7 @@ fun tabCount(l: TaskLists, tab: String) = when (tab) {
     "prox" -> l.upcoming.size
     "backlog" -> l.backlog.size
     "projetos" -> l.projects.count { it.completedAt == null && !it.later }
+    "listas" -> l.lists.sumOf { s -> s.subtasks.count { it.completedAt == null } }
     else -> l.done.size
 }
 
@@ -64,6 +65,7 @@ fun TasksScreen(app: PersonalOsApp, nav: Nav) {
     var tab by rememberSaveable { mutableStateOf("hoje") }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
     var showClosed by rememberSaveable { mutableStateOf(false) }
+    var newList by rememberSaveable { mutableStateOf(false) }
     val today = app.tasks.today()
     val l = lists
 
@@ -99,6 +101,10 @@ fun TasksScreen(app: PersonalOsApp, nav: Nav) {
                     projectTree(l, nav, showClosed) { showClosed = !showClosed }
                     return@LazyColumn
                 }
+                if (tab == "listas") {
+                    shoppingLists(l, nav)
+                    return@LazyColumn
+                }
                 val all = l.overdue + l.today + l.upcoming + l.backlog + l.done
                 val tagNames = all.flatMap { it.tags }.map { it.name }.distinct().sortedBy { it.lowercase() }
                 if (tagNames.isNotEmpty()) item {
@@ -127,9 +133,16 @@ fun TasksScreen(app: PersonalOsApp, nav: Nav) {
         Box(
             Modifier.align(Alignment.BottomEnd).padding(16.dp).size(56.dp)
                 .clip(RoundedCornerShape(14.dp)).background(Pal.accent)
-                .clickable(role = Role.Button) { nav.push(if (tab == "projetos") Screen.TaskForm(kind = "project") else Screen.TaskForm()) }
-                .semantics { contentDescription = if (tab == "projetos") "Novo projeto" else "Nova tarefa" },
+                .clickable(role = Role.Button) {
+                    when (tab) {
+                        "listas" -> newList = true
+                        "projetos" -> nav.push(Screen.TaskForm(kind = "project"))
+                        else -> nav.push(Screen.TaskForm())
+                    }
+                }
+                .semantics { contentDescription = when (tab) { "listas" -> "Nova lista"; "projetos" -> "Novo projeto"; else -> "Nova tarefa" } },
             contentAlignment = Alignment.Center,
         ) { Text("+", fontSize = 28.sp, color = Pal.onAccent) }
     }
+    if (newList) NewListDialog(app, onDismiss = { newList = false }) { id -> newList = false; nav.push(Screen.ShoppingList(id)) }
 }

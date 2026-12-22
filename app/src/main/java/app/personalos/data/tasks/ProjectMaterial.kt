@@ -78,6 +78,6 @@ class ProjectMaterial(
 
     private suspend fun project(id: Long) {
         val t = db.tasks().get(id) ?: throw NoSuchElementException()
-        if (t.parentId != null || t.kind == null) throw BadInput("Material só em projeto ou área.")
+        if (t.parentId != null || t.kind !in app.personalos.data.db.Task.KINDS) throw BadInput("Material só em projeto ou área.")
     }
 }

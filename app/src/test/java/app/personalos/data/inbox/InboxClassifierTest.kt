@@ -106,4 +106,15 @@ class InboxClassifierTest {
         assertEquals("FREQ=WEEKLY", r("Faxina semanal").recurrence?.format())
         assertEquals("FREQ=YEARLY", r("IPTU 10/02 todo ano").recurrence?.format())
     }
+
+    @Test fun prefixo_de_lista() {
+        val d = java.time.LocalDate.of(2026, 12, 3)
+        fun list(s: String) = InboxClassifier.classify(s, d) as? InboxClassifier.Result.Shopping
+        org.junit.Assert.assertEquals(null, list("c: leite")!!.list)
+        org.junit.Assert.assertEquals("farmácia", list("C farmácia : dipirona")!!.list)
+        org.junit.Assert.assertEquals("casa nova", list("c casa nova: 2 lâmpadas")!!.list)
+        // Hora, endereço e palavras que só começam com c não são lista.
+        for (s in listOf("c médico 14:30", "c https://example.com", "comprar: leite", "café: moer", "c leite"))
+            org.junit.Assert.assertNull(s, list(s))
+    }
 }

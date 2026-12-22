@@ -36,6 +36,8 @@ class PersonalOsApp : Application() {
         private set
     lateinit var tasks: TaskRepository
         private set
+    lateinit var lists: app.personalos.data.tasks.ListRepository
+        private set
     lateinit var inbox: InboxService
         private set
     lateinit var habits: HabitRepository
@@ -108,7 +110,8 @@ class PersonalOsApp : Application() {
         linkEnricher = LinkEnricher(db, favicons)
         links = LinkRepository(db, onAdded = ::enrichLinks)
         material = app.personalos.data.tasks.ProjectMaterial(db, links, books)
-        inbox = InboxService(db, tasks, onLinkAdded = ::enrichLinks)
+        lists = app.personalos.data.tasks.ListRepository(db, onUrlAdded = ::enrichLinks)
+        inbox = InboxService(db, tasks, lists, onLinkAdded = ::enrichLinks)
         appScope.launch { reminders.check() }
         app.personalos.widgets.Widgets.start(this)
         runBackup()

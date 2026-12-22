@@ -27,6 +27,8 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 6, to = 7),
         // v8: material do projeto (project_links, project_books); saem as tabelas do Gym.
         AutoMigration(from = 7, to = 8, spec = AppDatabase.V7toV8::class),
+        // v9: listas (tasks.quantity, url).
+        AutoMigration(from = 8, to = 9),
     ],
     entities = [
         Capture::class,
@@ -63,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun material(): MaterialDao
 
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
         const val FILE_NAME = "personal-os.db"
 
         /** Tabelas que não entram no export JSON (segredos ou metadados internos). */

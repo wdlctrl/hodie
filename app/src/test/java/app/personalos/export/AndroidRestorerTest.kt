@@ -191,6 +191,8 @@ class AndroidRestorerTest {
         }
         // v3: remind nasce desligado.
         w.query("SELECT remind FROM tasks").use { c -> assertTrue(c.moveToFirst()); assertEquals(0, c.getInt(0)) }
+        // v9: quantidade e link dos itens de lista nascem vazios.
+        w.query("SELECT quantity, url FROM tasks").use { c -> assertTrue(c.moveToFirst()); assertTrue(c.isNull(0) && c.isNull(1)) }
     }
 
     @Test

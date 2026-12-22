@@ -52,7 +52,7 @@ class LinkRepositoryTest {
 
     @Test fun origem_vem_da_inbox() = io {
         var added = 0
-        val inbox = InboxService(t.db, t.tasks, now = { t.now }, onLinkAdded = { added++ })
+        val inbox = InboxService(t.db, t.tasks, t.lists, now = { t.now }, onLinkAdded = { added++ })
         inbox.capture("https://site.com/x?utm_medium=y Ler depois", Capture.ORIGIN_SHARE)
         val l = repo.board().unread.single()
         assertEquals("https://site.com/x", l.url)

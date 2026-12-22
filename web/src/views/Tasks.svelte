@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { Task, TaskLists } from '../api'
+  import { api, type Task, type TaskLists } from '../api'
   import { doneGroup, groupBy, upcomingGroup } from '../format'
   import TaskItem from '../lib/TaskItem.svelte'
   import Project from './Project.svelte'
+  import ShoppingList from './ShoppingList.svelte'
 
   let { lists, project = $bindable(null), onToggle, onOpen, onNew, onNewProject, onChanged }: {
     lists: TaskLists
@@ -16,6 +17,11 @@
   } = $props()
 
   let tag = $state<string | null>(null)
+  /** Lista aberta; só vale sem projeto aberto. */
+  let listId = $state<number | null>(null)
+  let naming = $state(false)
+  let listName = $state('')
+  let error = $state<string | null>(null)
   let showDone = $state(false)
   let showClosed = $state(false)
 
@@ -50,11 +56,28 @@
   }
   // Projeto apagado ou que sumiu: volta para todas.
   $effect(() => { if (project !== null && !current) project = null })
+  // Um de cada vez: abrir um projeto (daqui ou da Hoje) fecha a lista.
+  $effect(() => { if (project !== null) listId = null })
+  const list = $derived(project === null ? lists.lists.find((l) => l.id === listId) ?? null : null)
+  const toBuy = (l: Task) => l.subtasks.filter((s) => s.completedAt === null).length
+  const openList = (id: number | null) => { project = null; listId = id }
+
+  async function createList(e: SubmitEvent) {
+    e.preventDefault()
+    const title = listName.trim()
+    if (!title) return
+    try {
+      const l = await api.createTask({ title, kind: 'list' })
+      naming = false; listName = ''; error = null
+      openList(l.id)
+      onChanged()
+    } catch (err) { error = (err as Error).message }
+  }
 </script>
 
 <div class="tasksgrid">
-  <aside class="tside" aria-label="Contextos e projetos">
-    <button class="tnav" aria-current={project === null ? 'page' : undefined} onclick={() => (project = null)}>
+  <aside class="tside" aria-label="Contextos, projetos e listas">
+    <button class="tnav" aria-current={project === null && !list ? 'page' : undefined} onclick={() => openList(null)}>
       <span class="grow">todas as tarefas</span><span class="console">{openCount}</span></button>
     <div class="tsep"></div>
     {#if !lists.projects.length}<p class="muted small pad">nenhum projeto ainda. um projeto junta os passos de uma entrega; o contexto vem da tag (ex.: #gng).</p>{/if}
@@ -78,11 +101,27 @@
       {/if}
     {/if}
     <button class="cmd accent tnew" onclick={onNewProject}>[+ projeto]</button>
+    <div class="tsep"></div>
+    <p class="console tctx">listas</p>
+    {#each lists.lists as l (l.id)}
+      <button class="tnav proj" class:later={!toBuy(l)} aria-current={list?.id === l.id ? 'page' : undefined} onclick={() => openList(l.id)}>
+        <span class="grow">{l.title}</span><span class="console">{toBuy(l)}</span></button>
+    {:else}<p class="muted small pad">nenhuma lista ainda. na inbox, "c: leite, pão" cria a mercado.</p>{/each}
+    {#if naming}
+      <form class="lnew" onsubmit={createList}>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input bind:value={listName} placeholder="nome da lista" aria-label="Nome da lista" autofocus
+          onkeydown={(e) => { if (e.key === 'Escape') naming = false }} />
+      </form>
+      {#if error}<p class="error small pad" role="alert">{error}</p>{/if}
+    {:else}<button class="cmd accent tnew" onclick={() => (naming = true)}>[+ lista]</button>{/if}
   </aside>
 
   <div class="tmain">
     {#if current}
       {#key current.id}<Project project={current} today={lists.date} context={contextOf(current)} {onToggle} {onOpen} {onChanged} />{/key}
+    {:else if list}
+      {#key list.id}<ShoppingList {list} {onToggle} {onChanged} />{/key}
     {:else}
       <div class="toolbar">
         <div class="chips" role="group" aria-label="Filtrar por tag">

@@ -6,7 +6,7 @@ const WEEKDAY_LONG = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado
 const MONTH = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MONTH_LONG = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 export const PRIORITY = ['', 'baixa', 'média', 'alta', 'urgente']
-export const MODULES: [Module, string][] = [['task', 'Tasks'], ['book', 'Livros'], ['link', 'Links'], ['habit', 'Hábitos']]
+export const MODULES: [Module, string][] = [['task', 'Tasks'], ['book', 'Livros'], ['link', 'Links'], ['habit', 'Hábitos'], ['list', 'Listas']]
 export const moduleLabel = (m: Module) => MODULES.find(([id]) => id === m)![1]
 
 /** "2026-12-03" → Date local ao meio-dia (sem fuso escorregando). */
@@ -84,6 +84,7 @@ export function inboxDetail(item: InboxItem, today: string): string {
     }
     case 'book': return item.author ?? 'na fila de leitura'
     case 'habit': return 'novo hábito diário'
+    case 'list': return [item.list ?? 'lista padrão', item.title].filter(Boolean).join(' · ')
     default: return item.domain ?? ''
   }
 }

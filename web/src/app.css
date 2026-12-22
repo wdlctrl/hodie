@@ -615,3 +615,22 @@ input:not([type=checkbox]), select, textarea { background: var(--field); border-
 .pnextempty { padding: 6px 0 0; text-transform: none; }
 .cmd.late { color: var(--late); }
 .cmd.late:hover { color: var(--text); }
+
+/* ---- listas (tasks) ---- */
+.lnew { padding: 6px 10px; }
+.lnew input { height: 34px; font: 13px var(--mono); }
+.slist { max-width: 720px; }
+.sadd { position: relative; }
+.sitem { display: flex; align-items: center; gap: 4px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.sname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font-size: 15px; }
+.sname .grow { min-width: 0; overflow-wrap: anywhere; }
+.sname:hover .grow { text-decoration: underline; }
+.sname.bought, .sname.bought .sqty { color: var(--faint); }
+.sname.bought .grow { text-decoration: line-through; }
+.sname.used { color: var(--muted); }
+.sqty { font: 400 13px var(--mono); color: var(--soft); white-space: nowrap; }
+.slink { display: grid; place-items: center; width: 40px; height: 40px; flex: none; }
+.sedit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr) minmax(0, 1.4fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sedit .pacts { grid-column: 1 / -1; }
+.lrename { max-width: 420px; }
+@media (max-width: 760px) { .sedit { grid-template-columns: 1fr; } }
