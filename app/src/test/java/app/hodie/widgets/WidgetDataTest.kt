@@ -1,5 +1,7 @@
 package app.hodie.widgets
 
+import androidx.glance.action.actionParametersOf
+import androidx.glance.appwidget.testing.unit.hasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
@@ -91,7 +93,7 @@ class WidgetDataTest {
     @Test fun widget_captura() = runGlanceAppWidgetUnitTest {
         setContext(ApplicationProvider.getApplicationContext())
         provideComposable { CaptureContent("pink") }
-        onNode(hasText("capturar tarefa, link, l: livro, h: hábito")).assertExists()
+        onNode(hasText("capturar tarefa ou link…")).assertExists()
     }
 
     // ---- Hábitos ----
@@ -129,6 +131,16 @@ class WidgetDataTest {
             onNode(hasText("HÁBITOS")).assertDoesNotExist()
             onNode(hasText("Oração")).assertExists()
         }
+    }
+
+    /** O toque leva o id e o estado certos para a ação (o efeito dela está em WidgetActionsTest). */
+    @Test fun toque_no_habito_marca_e_no_marcado_desmarca() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext()); setAppWidgetSize(DpSize(300.dp, 150.dp))
+        provideComposable { HabitsContent(WidgetData.habits(board, "orange")) }
+        fun tap(id: Long, done: Boolean) = hasRunCallbackClickAction<ToggleHabitAction>(actionParametersOf(ToggleHabitAction.HABIT to id, ToggleHabitAction.DONE to done))
+        onNode(tap(3, true)).assertExists()
+        onNode(tap(1, false)).assertExists()
+        onNode(tap(5, true)).assertDoesNotExist() // numérico abre o app
     }
 
     // ---- Bloco agora ----

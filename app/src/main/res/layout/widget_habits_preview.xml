@@ -7,8 +7,8 @@
     android:paddingStart="14dp"
     android:paddingTop="10dp"
     android:paddingEnd="14dp">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:text="HÁBITOS · 1/3" android:textColor="#FF71717A" android:textSize="11sp" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:layout_marginTop="8dp" android:text="[x] Oração" android:textColor="#FF71717A" android:textSize="14sp" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:layout_marginTop="8dp" android:text="[ ] Leitura" android:textColor="#FFF4F4F5" android:textSize="14sp" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:layout_marginTop="8dp" android:text="2/8 Água" android:textColor="#FFF4F4F5" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:text="HÁBITOS · 1/3" android:textColor="#FF71717A" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:layout_marginTop="8dp" android:text="[x] Oração" android:textColor="#FF71717A" android:textSize="17sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:layout_marginTop="8dp" android:text="[ ] Leitura" android:textColor="#FFF4F4F5" android:textSize="17sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:layout_marginTop="8dp" android:text="2/8 Água" android:textColor="#FFF4F4F5" android:textSize="17sp" />
 </LinearLayout>

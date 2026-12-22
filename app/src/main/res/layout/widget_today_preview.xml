@@ -7,21 +7,21 @@
     android:paddingStart="14dp"
     android:paddingTop="10dp"
     android:paddingEnd="14dp">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="domingo, 6 de dezembro" android:textColor="#FFF4F4F5" android:textSize="16sp" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:fontFamily="monospace" android:text="● AGORA · FOCO · ATÉ 12:00" android:textColor="#FFFF7733" android:textSize="11sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="domingo, 6 de dezembro" android:textColor="#FFF4F4F5" android:textSize="20sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:fontFamily="monospace" android:text="● AGORA · FOCO · ATÉ 12:00" android:textColor="#FFFF7733" android:textSize="14sp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:fontFamily="monospace" android:text="[ ]" android:textColor="#FF52525B" android:textSize="13sp" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:text="Revisar proposta" android:textColor="#FFF4F4F5" android:textSize="14sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="10:00" android:textColor="#FF71717A" android:textSize="11sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:fontFamily="monospace" android:text="[ ]" android:textColor="#FF52525B" android:textSize="16sp" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:text="Revisar proposta" android:textColor="#FFF4F4F5" android:textSize="17sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="10:00" android:textColor="#FF71717A" android:textSize="14sp" />
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:fontFamily="monospace" android:text="[ ]" android:textColor="#FF52525B" android:textSize="13sp" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:text="Ligar para o banco" android:textColor="#FFF4F4F5" android:textSize="14sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="" android:textColor="#FF71717A" android:textSize="11sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:fontFamily="monospace" android:text="[ ]" android:textColor="#FF52525B" android:textSize="16sp" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:text="Ligar para o banco" android:textColor="#FFF4F4F5" android:textSize="17sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="" android:textColor="#FF71717A" android:textSize="14sp" />
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:fontFamily="monospace" android:text="[ ]" android:textColor="#FF52525B" android:textSize="13sp" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:text="Ler capítulo 3" android:textColor="#FFF4F4F5" android:textSize="14sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="" android:textColor="#FF71717A" android:textSize="11sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:fontFamily="monospace" android:text="[ ]" android:textColor="#FF52525B" android:textSize="16sp" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:text="Ler capítulo 3" android:textColor="#FFF4F4F5" android:textSize="17sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="" android:textColor="#FF71717A" android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

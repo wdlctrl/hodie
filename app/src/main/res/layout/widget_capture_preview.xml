@@ -7,6 +7,6 @@
     android:orientation="horizontal"
     android:paddingStart="16dp"
     android:paddingEnd="16dp">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:fontFamily="monospace" android:text="&gt;" android:textColor="#FFFF5500" android:textSize="15sp" />
-    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="monospace" android:maxLines="1" android:text="capturar tarefa, link, l: livro, h: hábito" android:textColor="#FF52525B" android:textSize="14sp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:fontFamily="monospace" android:text="&gt;" android:textColor="#FFFF5500" android:textSize="18sp" />
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="monospace" android:maxLines="1" android:text="capturar tarefa ou link…" android:textColor="#FF52525B" android:textSize="17sp" />
 </LinearLayout>

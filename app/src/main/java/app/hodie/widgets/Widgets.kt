@@ -123,24 +123,24 @@ internal fun TodayContent(d: TodayWidgetData) {
         ) {
             Text(
                 d.date, maxLines = 1,
-                style = TextStyle(color = W.c(W.text), fontSize = 16.sp, fontWeight = FontWeight.Normal),
+                style = TextStyle(color = W.c(W.text), fontSize = 20.sp, fontWeight = FontWeight.Normal),
                 modifier = GlanceModifier.defaultWeight(),
             )
             val count = if (d.late > 0) "${d.open} · ${d.late} atr." else "${d.open}"
-            Text(count, style = mono(11, if (d.late > 0) W.late else W.faint))
+            Text(count, style = mono(14, if (d.late > 0) W.late else W.faint))
         }
         d.block?.let { b ->
             Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(GlanceModifier.size(6.dp).cornerRadius(3.dp).background(if (b.now) accent.main else W.box)) {}
                 Spacer(GlanceModifier.width(8.dp))
                 val line = if (b.now) "AGORA · ${b.title} · até ${b.end}" else "${b.start} · ${b.title}"
-                Text(line.uppercase(), maxLines = 1, style = mono(11, if (b.now) accent.light else W.faint))
+                Text(line.uppercase(), maxLines = 1, style = mono(14, if (b.now) accent.light else W.faint))
             }
         }
         Spacer(GlanceModifier.height(6.dp))
         if (d.tasks.isEmpty()) {
             Text(
-                "nada para hoje.", style = TextStyle(color = W.c(W.muted), fontSize = 14.sp),
+                "nada para hoje.", style = TextStyle(color = W.c(W.muted), fontSize = 17.sp),
                 modifier = GlanceModifier.padding(vertical = 8.dp).clickable(actionStartActivity(openIntent(context, null))),
             )
         } else {
@@ -157,24 +157,24 @@ private fun TaskLine(t: WidgetTask, accent: Color) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // Alvo de toque largo: a caixa inteira, não só os colchetes.
         Box(
-            GlanceModifier.height(40.dp).padding(end = 8.dp)
+            GlanceModifier.height(48.dp).padding(end = 8.dp)
                 .clickable(actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TASK to t.id, ToggleTaskAction.DONE to !t.done)))
                 .semantics { contentDescription = (if (t.done) "Reabrir " else "Concluir ") + t.title },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(if (t.done) "[x]" else "[ ]", style = mono(13, if (t.done) accent else W.box))
+            Text(if (t.done) "[x]" else "[ ]", style = mono(16, if (t.done) accent else W.muted))
         }
         Text(
             t.title, maxLines = 1,
             style = TextStyle(
-                color = W.c(if (t.done) W.faint else W.text), fontSize = 14.sp,
+                color = W.c(if (t.done) W.faint else W.text), fontSize = 17.sp,
                 textDecoration = if (t.done) TextDecoration.LineThrough else TextDecoration.None,
             ),
-            modifier = GlanceModifier.defaultWeight().height(40.dp).padding(top = 10.dp)
+            modifier = GlanceModifier.defaultWeight().height(48.dp).padding(top = 12.dp)
                 .clickable(actionStartActivity(openIntent(context, "task:${t.id}"))),
         )
         if (t.meta != null) {
-            Text(t.meta, maxLines = 1, style = mono(11, if (t.overdue) W.late else W.faint), modifier = GlanceModifier.padding(start = 6.dp, end = 8.dp))
+            Text(t.meta, maxLines = 1, style = mono(14, if (t.overdue) W.late else W.faint), modifier = GlanceModifier.padding(start = 6.dp, end = 8.dp))
         }
     }
 }
@@ -225,17 +225,18 @@ internal fun HabitsContent(d: HabitsWidgetData) {
             GlanceModifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp, bottom = 4.dp).clickable(open),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("HÁBITOS", style = mono(11, W.faint), modifier = GlanceModifier.defaultWeight())
+            Text("HÁBITOS", style = mono(14, W.faint), modifier = GlanceModifier.defaultWeight())
             val all = d.habits.isNotEmpty() && d.done == d.habits.size
-            Text("${d.done}/${d.habits.size}", style = mono(11, if (all) accent.light else W.faint))
+            Text("${d.done}/${d.habits.size}", style = mono(14, if (all) accent.light else W.faint))
         }
         if (d.habits.isEmpty()) {
             Text(
-                "nenhum hábito para hoje.", style = TextStyle(color = W.c(W.muted), fontSize = 14.sp),
+                "nenhum hábito para hoje.", style = TextStyle(color = W.c(W.muted), fontSize = 17.sp),
                 modifier = GlanceModifier.padding(vertical = 8.dp).clickable(open),
             )
         } else {
-            val columns = if (size.width >= 250.dp) 2 else 1
+            // Nome comprido não cabe em meia largura: uma coluna.
+            val columns = if (size.width >= 250.dp && d.habits.all { it.name.length <= 14 }) 2 else 1
             LazyColumn(GlanceModifier.fillMaxSize()) {
                 items(d.habits.chunked(columns), itemId = { it.first().id }) { row ->
                     Row(GlanceModifier.fillMaxWidth()) {
@@ -256,12 +257,12 @@ private fun HabitCell(h: WidgetHabit, accent: Color, modifier: GlanceModifier) {
     else actionRunCallback<ToggleHabitAction>(actionParametersOf(ToggleHabitAction.HABIT to h.id, ToggleHabitAction.DONE to !h.done))
     val label = if (h.count != null) "Anotar ${h.name}: ${h.count}" else (if (h.done) "Desmarcar " else "Marcar ") + h.name
     Row(
-        modifier.height(40.dp).padding(end = 8.dp).clickable(action).semantics { contentDescription = label },
+        modifier.height(48.dp).padding(end = 8.dp).clickable(action).semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(h.count ?: if (h.done) "[x]" else if (h.skipped) "[-]" else "[ ]", maxLines = 1, style = mono(13, if (h.done) accent else if (h.count != null) W.muted else W.box))
+        Text(h.count ?: if (h.done) "[x]" else if (h.skipped) "[-]" else "[ ]", maxLines = 1, style = mono(16, if (h.done) accent else W.muted))
         Spacer(GlanceModifier.width(8.dp))
-        Text(h.name, maxLines = 1, style = TextStyle(color = W.c(if (h.done || h.skipped) W.faint else W.text), fontSize = 14.sp), modifier = GlanceModifier.defaultWeight())
+        Text(h.name, maxLines = 1, style = TextStyle(color = W.c(if (h.done || h.skipped) W.faint else W.text), fontSize = 17.sp), modifier = GlanceModifier.defaultWeight())
     }
 }
 
@@ -306,23 +307,23 @@ internal fun BlockContent(d: BlockWidgetData) {
         if (d.title == null) {
             Text(
                 if (d.setup) "sem blocos. configure em ajustes › blocos." else "sem mais blocos hoje.",
-                style = TextStyle(color = W.c(W.muted), fontSize = 14.sp), modifier = GlanceModifier.fillMaxSize().clickable(open),
+                style = TextStyle(color = W.c(W.muted), fontSize = 17.sp), modifier = GlanceModifier.fillMaxSize().clickable(open),
             )
             return@Column
         }
         Column(GlanceModifier.fillMaxWidth().clickable(open)) {
             Text(
                 if (d.now) "AGORA · ATÉ ${d.end}" else "ÀS ${d.start}", maxLines = 1,
-                style = mono(11, if (d.now) accent.light else W.faint),
+                style = mono(13, if (d.now) accent.light else W.faint), // 13: "AGORA · ATÉ 12:00" cabe em 2 células
             )
-            Text(d.title.lowercase(), maxLines = 1, style = TextStyle(color = W.c(W.text), fontSize = 18.sp), modifier = GlanceModifier.padding(top = 2.dp))
+            Text(d.title.lowercase(), maxLines = 2, style = TextStyle(color = W.c(W.text), fontSize = 22.sp), modifier = GlanceModifier.padding(top = 2.dp))
             if (d.endsAt != null) Countdown(d.endsAt)
         }
         Spacer(GlanceModifier.height(4.dp))
         if (d.plan) Box(
-            GlanceModifier.fillMaxWidth().height(40.dp).clickable(actionStartActivity(openIntent(context, "plan"))),
+            GlanceModifier.fillMaxWidth().height(48.dp).clickable(actionStartActivity(openIntent(context, "plan"))),
             contentAlignment = Alignment.CenterStart,
-        ) { Text("[planejar o dia]", style = mono(13, accent.light)) }
+        ) { Text("[planejar o dia]", style = mono(16, accent.light)) }
         if (d.goals.isNotEmpty() || d.tasks.isNotEmpty()) LazyColumn(GlanceModifier.fillMaxSize()) {
             // Ids negativos: uma meta e uma tarefa podem ter o mesmo número.
             items(d.goals, itemId = { -it.id - 1 }) { g -> GoalLine(g, d.start, d.now, accent.light) }
@@ -348,15 +349,18 @@ private fun Countdown(endsAt: Long) {
 @Composable
 private fun GoalLine(g: WidgetGoal, start: String, now: Boolean, accent: Color) {
     val hit = g.count >= g.target
-    Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(g.name, maxLines = 1, style = TextStyle(color = W.c(if (hit) W.faint else W.text), fontSize = 14.sp), modifier = GlanceModifier.defaultWeight())
-        Text("${g.count}/${g.target}", style = mono(12, if (hit) accent else W.muted), modifier = GlanceModifier.padding(start = 6.dp, end = 4.dp))
+    Row(GlanceModifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Contagem embaixo do nome: em 2 células, lado a lado com o [+1] não sobraria nome.
+        Column(GlanceModifier.defaultWeight()) {
+            Text(g.name, maxLines = 1, style = TextStyle(color = W.c(if (hit) W.faint else W.text), fontSize = 17.sp))
+            Text("${g.count}/${g.target}", style = mono(14, if (hit) accent else W.muted))
+        }
         if (now) Box(
-            GlanceModifier.height(40.dp).padding(horizontal = 6.dp)
+            GlanceModifier.height(48.dp).padding(horizontal = 6.dp)
                 .clickable(actionRunCallback<BumpGoalAction>(actionParametersOf(BumpGoalAction.GOAL to g.id, BumpGoalAction.START to start)))
                 .semantics { contentDescription = "Somar um em ${g.name}" },
             contentAlignment = Alignment.Center,
-        ) { Text("[+1]", style = mono(13, accent)) }
+        ) { Text("[+1]", style = mono(16, accent)) }
     }
 }
 
@@ -405,9 +409,9 @@ internal fun CaptureContent(accentId: String) {
             GlanceModifier.fillMaxSize().background(W.bg).cornerRadius(13.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(">", style = mono(15, accent.main))
+            Text(">", style = mono(18, accent.main))
             Spacer(GlanceModifier.width(12.dp))
-            Text("capturar tarefa, link, l: livro, h: hábito", maxLines = 1, style = mono(14, W.box), modifier = GlanceModifier.defaultWeight())
+            Text("capturar tarefa ou link…", maxLines = 1, style = mono(17, W.faint), modifier = GlanceModifier.defaultWeight())
         }
     }
 }
