@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Personal OS rascunhos</title>
+<title>hodie rascunhos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -105,7 +105,7 @@ td code{font:500 13px "IBM Plex Mono",monospace;white-space:nowrap}
 </head>
 <body>
 <header class="band"><div class="wrap">
-<h1>Personal OS: rascunhos de tela</h1>
+<h1>hodie: rascunhos de tela</h1>
 <p class="lede">Baixa fidelidade, só para aprovar <b>o que cada tela mostra</b> antes de escrever os endpoints. Cores, fontes e espaçamentos não valem. Anotações em azul são pontos para decidir. Todos os dados são de exemplo.</p>
 <nav class="nav"><a href="#hoje">Hoje</a><a href="#inbox">Omni-Inbox</a><a href="#tasks">Tasks</a><a href="#pareamento">Pareamento</a><a href="#endpoints">Endpoints</a><a href="#perguntas">Perguntas</a></nav>
 </div></header>
@@ -301,7 +301,7 @@ td code{font:500 13px "IBM Plex Mono",monospace;white-space:nowrap}
 <div class="desk" style="width:420px;max-width:100%">
 <div class="chrome"><i></i><i></i><i></i><span class="url">https://192.168.0.10:8080</span></div>
 <div class="main" style="text-align:center;padding:36px 20px">
-<div style="font-weight:600;font-size:17px">Conectar ao Personal OS</div>
+<div style="font-weight:600;font-size:17px">Conectar ao hodie</div>
 <div class="small">Confira este código no celular e toque em Autorizar.</div>
 <div class="code">482 913</div>
 <div class="small">Aguardando aprovação · expira em 1:47</div>
@@ -359,7 +359,7 @@ td code{font:500 13px "IBM Plex Mono",monospace;white-space:nowrap}
 <tr><td><code>POST /api/auth/pair</code></td><td>Abre o pedido e devolve <code>{pair_id, code}</code>. Sem cookie</td><td class="ok">proposto</td></tr>
 <tr><td><code>GET /api/auth/pair/{id}</code></td><td>Situação do pedido: pending, approved (define o cookie), denied ou expired</td><td class="q">Dúvida: consulta a cada 2 s (simples) ou SSE?</td></tr>
 <tr><td><code>GET /api/status</code></td><td>Rodapé do painel: aparelho, IP, último export</td><td class="ok">proposto</td></tr>
-<tr><td><code>GET /api/export</code></td><td>Baixa o <code>personal-os-AAAA-MM-DD.zip</code> (json + sqlite) e atualiza last_export_at</td><td class="ok">proposto</td></tr>
+<tr><td><code>GET /api/export</code></td><td>Baixa o <code>hodie-AAAA-MM-DD.zip</code> (json + sqlite) e atualiza last_export_at</td><td class="ok">proposto</td></tr>
 <tr><td><code>POST /api/import</code></td><td>Restaura a partir do mesmo .zip. Pede confirmação no celular?</td><td class="q">Dúvida: restaurar substitui tudo; exigir aprovação no celular como no pareamento?</td></tr>
 </tbody></table></div>
 <p class="small" style="margin-top:10px">Ficam para quando as telas existirem: Livros, Links, Hábitos (cadastro), Gym e os importadores.</p>

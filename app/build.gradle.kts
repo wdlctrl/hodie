@@ -9,13 +9,13 @@ plugins {
 }
 
 android {
-    namespace = "app.personalos"
+    namespace = "app.hodie"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "app.personalos"
+        applicationId = "app.hodie"
         minSdk = 30 // Android 11: SQLite 3.28+ (VACUUM INTO no export)
         targetSdk = 36
         versionCode = 4

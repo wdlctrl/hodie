@@ -325,7 +325,7 @@ Chave/valor: `last_export_at`, `reminder_time` (aviso de tarefa sem hora, padrã
 | key | TEXT PK |
 | value | TEXT |
 
-A versão do esquema fica no próprio Room (`user_version` do SQLite) e é copiada para `schema_version` no `personal-os.json` do export.
+A versão do esquema fica no próprio Room (`user_version` do SQLite) e é copiada para `schema_version` no `hodie.json` do export.
 
 ---
 

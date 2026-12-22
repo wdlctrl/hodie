@@ -2,6 +2,10 @@
 
 ## Próxima versão
 
+**Nome**
+- O identificador do app passa de `app.personalos` para `app.hodie`. O Android trata como outro app: ele instala ao lado do antigo, vazio. Para trazer os dados, exporte no app antigo, instale o novo, restaure o backup nele e só então desinstale o antigo.
+- Os exports saem como `hodie-AAAA-MM-DD.zip`. Os backups antigos continuam restaurando.
+
 **Listas**
 - Listas de compras em Tasks: mercado, farmácia, casa. Cada item tem nome, quantidade e link opcionais. Não entram na Hoje, no Backlog, no planejar nem nos avisos.
 - O item marcado fica riscado no fim da lista até [limpar comprados]. Depois vira sugestão, com a última quantidade e o link.

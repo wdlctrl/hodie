@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "personal-os"
+rootProject.name = "hodie"
 include(":app")
