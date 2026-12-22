@@ -107,7 +107,7 @@ class OpenReadsImporterTest {
 
     /** O backup real (fora do git). Só confere contagens. */
     @Test fun backup_real() = io {
-        val f = File("../arqivs/Openreads.zip").takeIf { it.isFile } ?: File("arqivs/Openreads.zip")
+        val f = File("../arquivos/Openreads.zip").takeIf { it.isFile } ?: File("arquivos/Openreads.zip")
         assumeTrue(f.isFile)
         val r = importer.import(f.readBytes())
         assertEquals(101, r.created + r.skipped)

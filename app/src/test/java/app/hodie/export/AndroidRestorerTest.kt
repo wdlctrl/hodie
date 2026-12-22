@@ -3,6 +3,7 @@ package app.hodie.export
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.hodie.HodieApp
+import app.hodie.shutdown
 import app.hodie.data.db.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -28,7 +29,7 @@ class AndroidRestorerTest {
     private val w get() = app.db.openHelper.writableDatabase
     private val restorer by lazy { AndroidRestorer(app, app.db, app.exporter) }
 
-    @After fun close() = app.db.close()
+    @After fun close() = app.shutdown()
 
     // Room proíbe transação na thread principal; o teste roda nela.
     private fun <T> io(block: suspend () -> T): T = runBlocking(Dispatchers.IO) { block() }

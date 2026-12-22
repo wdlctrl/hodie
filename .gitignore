@@ -6,6 +6,8 @@ local.properties
 .idea/
 web/node_modules/
 web/dist/
+web/test-results/
+web/playwright-report/
 # painel compilado (gerado por `npm run build` em web/)
 app/src/main/assets/web/
 # exports e dados pessoais nunca entram no repositório

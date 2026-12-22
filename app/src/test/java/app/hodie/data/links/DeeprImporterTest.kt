@@ -56,7 +56,7 @@ class DeeprImporterTest {
 
     /** O CSV real (fora do git). Só confere contagens. */
     @Test fun csv_real() = io {
-        val f = File("../arqivs/deepr.csv").takeIf { it.isFile } ?: File("arqivs/deepr.csv")
+        val f = File("../arquivos/deepr.csv").takeIf { it.isFile } ?: File("arquivos/deepr.csv")
         assumeTrue(f.isFile)
         val r = importer.import(f.readText())
         assertEquals(58, r.created)

@@ -147,6 +147,29 @@ class PanelRoutesTest {
     }
 
     @Test
+    fun `backup cifrado espera a chave no celular`() = panelTest {
+        val cookie = pairedCookie()
+        val keys = app.hodie.export.BackupCrypto.generate()
+        val file = tmp.newFile("b.zip.age")
+        app.hodie.export.BackupCrypto.encrypt(file.outputStream(), keys.publicKey).use { it.write("zip-valido".toByteArray()) }
+
+        val body = client.post("/api/restore") { header(HttpHeaders.Cookie, cookie); setBody(file.readBytes()) }.bodyAsText()
+        assertEquals("true", field(body, "encrypted"))
+        assertEquals("null", field(body, "summary")) // trancado: o navegador não sabe o que tem dentro
+        val id = field(body, "id")
+        suspend fun status() = field(client.get("/api/restore/$id") { header(HttpHeaders.Cookie, cookie) }.bodyAsText(), "status")
+
+        restore.approve(id) // sem a chave, aprovar não vale
+        assertEquals("pending", status())
+        assertEquals("essa chave não abre este backup (ou o arquivo está incompleto).", restore.unlock(id, app.hodie.export.BackupCrypto.generate().secretKey))
+        assertEquals("pending", status())
+        assertEquals(null, restore.unlock(id, keys.secretKey))
+        assertEquals(3, restore.pending.value?.summary?.counts?.get("tasks"))
+        restore.approve(id)
+        assertEquals("done", status())
+    }
+
+    @Test
     fun `painel abre sem login`() = panelTest {
         val res = client.get("/")
         assertEquals(HttpStatusCode.OK, res.status)

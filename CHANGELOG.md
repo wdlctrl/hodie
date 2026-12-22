@@ -16,6 +16,10 @@
 - Hábitos: os hábitos de hoje, um toque marca. Um numérico abre o app no valor. Os ocultos não aparecem, nem na contagem.
 - Bloco agora: o bloco atual com o tempo que falta, as metas com [+1], as tarefas e os próximos passos. No bloco de planejar, [planejar o dia].
 - A troca de bloco nos widgets acontece na hora certa.
+- Letras maiores em todos os widgets.
+
+**Testes**
+- As telas do app e o painel têm testes automáticos, além dos avisos, da pasta de backup e das migrações do banco. Rodam no GitHub a cada push.
 
 ## 202612.1 — 14/12/2026
 

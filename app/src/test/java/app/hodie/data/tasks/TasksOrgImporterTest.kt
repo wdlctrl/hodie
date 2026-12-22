@@ -80,9 +80,9 @@ class TasksOrgImporterTest {
         }
     }
 
-    /** O export real em arqivs/ (fora do repositório); pula se não estiver na máquina. */
+    /** O export real em arquivos/ (fora do repositório); pula se não estiver na máquina. */
     @Test fun export_real_do_tasks_org() {
-        val file = File("../arqivs/tasks.json")
+        val file = File("../arquivos/tasks.json")
         assumeTrue(file.exists())
         val report = io { importer.import(file.readText(), t.tasks) }
         assertEquals(38, report.created)

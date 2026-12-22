@@ -93,9 +93,9 @@ class LoopImporterTest {
         notLoop.delete()
     }
 
-    /** O backup real em arqivs/ (fora do repositório); pula se não estiver na máquina. Só confere contagens. */
+    /** O backup real em arquivos/ (fora do repositório); pula se não estiver na máquina. Só confere contagens. */
     @Test fun backup_real_do_loop() {
-        val file = File("../arqivs/Loop Habits Backup.db")
+        val file = File("../arquivos/Loop Habits Backup.db")
         assumeTrue(file.exists())
         val r = io { importer.import(file.readBytes(), tmp) }
         assertEquals(7, r.created)

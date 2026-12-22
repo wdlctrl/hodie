@@ -66,11 +66,17 @@ Precisa de JDK 17, Android SDK (platform 36) e Node 22.
 # 1. painel web (vai para os assets do APK)
 cd web && npm install && npm run build && cd ..
 
-# 2. testes e APK
+# 2. testes e APK (as telas rodam no Robolectric, sem emulador)
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 # 3. instalar
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Testes do painel no navegador, com o celular simulado:
+
+```sh
+cd web && npx playwright install chromium && npm test
 ```
 
 Para mexer no painel com hot reload, apontando para o celular:

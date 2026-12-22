@@ -57,6 +57,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Dois processos no CI; numa máquina com pouca memória, dois ficam mais lentos que um.
+        unitTests.all { it.maxParallelForks = if (System.getenv("CI") != null) 2 else 1 }
     }
 
     buildFeatures {
@@ -118,4 +120,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.glance.appwidget.testing)
     testImplementation(libs.glance.testing)
+    // Telas no Robolectric, sem emulador.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }

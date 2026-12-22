@@ -55,7 +55,7 @@ class DataRoutesTest {
                     t.habits, LoopImporter(t.db, now = { t.now }), File("build/tmp/import"),
                     t.books, OpenReadsImporter(t.db, t.coversDir, now = { t.now }, zone = { t.zone }),
                     t.links, DeeprImporter(t.db, now = { t.now }, zone = { t.zone }), FaviconStore(File(t.coversDir, "favicons")),
-                    lists = t.lists,
+                    lists = t.lists, backup = backup,
                 ),
             )
         }
@@ -63,6 +63,38 @@ class DataRoutesTest {
         pairing.approve(id)
         val set = client.get("/api/auth/pair/$id").headers[HttpHeaders.SetCookie]!!
         block("${PairingManager.COOKIE}=" + set.substringAfter("${PairingManager.COOKIE}=").substringBefore(';'))
+    }
+
+    private val backupDir = java.nio.file.Files.createTempDirectory("copias").toFile()
+    private val backup = app.hodie.export.AutoBackup(
+        t.db,
+        folderOf = {
+            object : app.hodie.export.BackupFolder {
+                override val label = "Backups/hodie"
+                override fun names() = backupDir.list().orEmpty().toList()
+                override fun create(name: String) = File(backupDir, name).outputStream()
+                override fun delete(name: String) { File(backupDir, name).delete() }
+            }
+        },
+        write = { it.write("zip".toByteArray()) }, zone = { t.zone }, now = { t.now },
+    )
+
+    @Test fun `backup pelo painel mostra o estado e faz a cópia na hora`() = test { cookie ->
+        suspend fun status() = obj(client.get("/api/backup") { header(HttpHeaders.Cookie, cookie) }.bodyAsText())
+        suspend fun run() = client.post("/api/backup/run") { header(HttpHeaders.Cookie, cookie) }
+        try {
+            // Desligado: rodar não cria nada (a pasta só se escolhe no celular).
+            assertEquals(HttpStatusCode.OK, run().status)
+            assertEquals(0, backupDir.list()!!.size)
+            t.db.settings().put(app.hodie.data.db.Setting(app.hodie.data.db.Setting.AUTO_BACKUP_DIR, "content://pasta"))
+            assertEquals("Backups/hodie", status().str("folder"))
+            assertEquals("0", status().str("copies"))
+            assertEquals("1", obj(run().bodyAsText()).str("copies"))
+            assertEquals(listOf("hodie-auto-2026-12-03.zip"), backupDir.list()!!.toList())
+            assertEquals(t.now.toString(), status().str("lastAutoAt"))
+            assertEquals(HttpStatusCode.Unauthorized, client.get("/api/backup").status)
+            assertEquals(HttpStatusCode.Unauthorized, client.post("/api/backup/run").status)
+        } finally { backupDir.deleteRecursively() }
     }
 
     private object NoRestore : app.hodie.export.BackupRestorer {
