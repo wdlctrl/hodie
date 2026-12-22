@@ -156,6 +156,9 @@ fun AppRoot(app: HodieApp) {
         }
     }
     PanelRequests(app)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val habitActions = remember { HabitActions(app, scope) }
+    habitActions.Dialog()
     val open by app.openRequest.collectAsStateWithLifecycle()
     LaunchedEffect(open) {
         val what = open ?: return@LaunchedEffect
@@ -166,6 +169,13 @@ fun AppRoot(app: HodieApp) {
             }
             // Widget de captura: a Hoje recebe o pedido e abre o teclado.
             what == "capture" -> if (nav.stack.size > 1 || nav.root != Screen.Today) nav.tab(Screen.Today)
+            what == "habits" -> { nav.tab(Screen.Habits); app.openRequest.value = null }
+            // Hábito numérico no widget: abre direto no valor.
+            what.startsWith("habit:") -> {
+                nav.tab(Screen.Today)
+                what.removePrefix("habit:").toLongOrNull()?.let { app.habits.get(it) }?.let { habitActions.tap(it, it.days.last()) }
+                app.openRequest.value = null
+            }
             // Toque numa tarefa do widget Hoje.
             what.startsWith("task:") -> {
                 what.removePrefix("task:").toLongOrNull()?.let { id ->

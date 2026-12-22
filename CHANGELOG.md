@@ -12,6 +12,11 @@
 - Inbox: `c: leite 2, pão` vai para a lista padrão (mercado) e `c farmácia: dipirona` para outra, criada se não existe.
 - Banco v9: `tasks.quantity` e `tasks.url`.
 
+**Widgets**
+- Hábitos: os hábitos de hoje, um toque marca. Um numérico abre o app no valor. Os ocultos não aparecem, nem na contagem.
+- Bloco agora: o bloco atual com o tempo que falta, as metas com [+1], as tarefas e os próximos passos. No bloco de planejar, [planejar o dia].
+- A troca de bloco nos widgets acontece na hora certa.
+
 ## 202612.1 — 14/12/2026
 
 A partir desta, as versões seguem `AAAAMM.N`.

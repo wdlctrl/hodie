@@ -3,8 +3,13 @@ package app.hodie.widgets
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import app.hodie.data.blocks.BlockGoalDay
 import app.hodie.data.blocks.BlocksDay
 import app.hodie.data.blocks.DayBlock
+import app.hodie.data.habits.HabitBoard
+import app.hodie.data.habits.HabitView
 import app.hodie.data.tasks.TaskLists
 import app.hodie.data.tasks.TaskView
 import org.junit.Assert.assertEquals
@@ -87,5 +92,86 @@ class WidgetDataTest {
         setContext(ApplicationProvider.getApplicationContext())
         provideComposable { CaptureContent("pink") }
         onNode(hasText("capturar tarefa, link, l: livro, h: hábito")).assertExists()
+    }
+
+    // ---- Hábitos ----
+
+    private fun habit(id: Long, name: String, done: Boolean = false, hidden: Boolean = false, show: Boolean = true) =
+        HabitView(id = id, name = name, hidden = hidden, showToday = show, doneToday = done)
+    private val board = HabitBoard(
+        "2026-12-06",
+        listOf(
+            habit(1, "Oração", done = true), habit(2, "Secreto", done = true, hidden = true), habit(3, "Leitura"), habit(4, "Outro dia", show = false),
+            habit(5, "Água").copy(kind = "numeric", targetValue = 8.0, todayValue = 3.0),
+        ),
+        emptyList(),
+    )
+
+    @Test fun habitos_ocultos_nao_aparecem_nem_na_contagem() {
+        val d = WidgetData.habits(board, "orange")
+        assertEquals(listOf("Oração", "Leitura", "Água"), d.habits.map { it.name })
+        assertEquals(1, d.done)
+        assertEquals(listOf(null, null, "3/8"), d.habits.map { it.count })
+    }
+
+    @Test fun widget_habitos_mostra_contagem_e_some_o_titulo_quando_baixo() {
+        val d = WidgetData.habits(board, "orange")
+        runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext()); setAppWidgetSize(DpSize(300.dp, 150.dp))
+            provideComposable { HabitsContent(d) }
+            onNode(hasText("1/3")).assertExists()
+            onNode(hasText("Leitura")).assertExists()
+            onNode(hasText("Secreto")).assertDoesNotExist()
+        }
+        runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext()); setAppWidgetSize(DpSize(300.dp, 60.dp))
+            provideComposable { HabitsContent(d) }
+            onNode(hasText("HÁBITOS")).assertDoesNotExist()
+            onNode(hasText("Oração")).assertExists()
+        }
+    }
+
+    // ---- Bloco agora ----
+
+    private fun configured(vararg b: DayBlock) = day(*b).copy(configured = true)
+
+    @Test fun bloco_agora_com_metas_tarefas_e_passos() {
+        val foco = block("Foco", "09:00", "12:00", "now").copy(
+            goals = listOf(BlockGoalDay(1, "Vídeos", 2, 1)), taskIds = listOf(3, 1), steps = listOf(t(9, null)),
+        )
+        val l = lists(listOf(t(1, "2026-12-05")), listOf(t(3, "2026-12-06", done = true)))
+        // A rotina que corre junto não esconde o trabalho.
+        val d = WidgetData.block(configured(block("Casa", "08:00", "20:00", "now").copy(kind = "routine"), foco), l, "orange", today, ::at)
+        assertEquals("Foco", d.title)
+        assertEquals(at("12:00"), d.endsAt)
+        assertEquals(listOf(1L, 9L, 3L), d.tasks.map { it.id }) // a feita vai para o fim
+        assertEquals(WidgetGoal(1, "Vídeos", 1, 2), d.goals.single())
+        runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
+            provideComposable { BlockContent(d) }
+            onNode(hasText("AGORA · ATÉ 12:00")).assertExists()
+            onNode(hasText("Vídeos")).assertExists()
+            onNode(hasText("[+1]")).assertExists()
+            onNode(hasText("T9")).assertExists()
+        }
+    }
+
+    @Test fun proximo_bloco_nao_soma_meta_e_planejar_some_depois_de_planejado() {
+        val none = lists(emptyList(), emptyList())
+        val next = WidgetData.block(configured(block("Foco", "14:00", "16:00", "next").copy(goals = listOf(BlockGoalDay(1, "Vídeos", 2, 0)))), none, "orange", today, ::at)
+        assertNull(next.endsAt)
+        runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
+            provideComposable { BlockContent(next) }
+            onNode(hasText("ÀS 14:00")).assertExists()
+            onNode(hasText("[+1]")).assertDoesNotExist()
+        }
+        val plan = configured(block("Planejar", "07:00", "07:30", "now").copy(kind = "plan"))
+        assertEquals(true, WidgetData.block(plan, none, "orange", today, ::at).plan)
+        assertEquals(false, WidgetData.block(plan.copy(plannedAt = 1), none, "orange", today, ::at).plan)
+        // Bloco até "24:00": sem cronômetro, mas não quebra.
+        assertEquals("Foco", WidgetData.block(configured(block("Foco", "22:00", "24:00", "now")), none, "orange", today, ::at).title)
+        assertNull(WidgetData.block(configured(), none, "orange", today, ::at).title)
+        assertEquals(true, WidgetData.block(null, none, "orange", today, ::at).setup)
     }
 }

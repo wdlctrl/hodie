@@ -82,6 +82,24 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
         </receiver>
         <receiver
+            android:name=".widgets.HabitsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_habits">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_habits" />
+        </receiver>
+        <receiver
+            android:name=".widgets.BlockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_block">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_block" />
+        </receiver>
+        <receiver
             android:name=".widgets.CaptureWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_capture">

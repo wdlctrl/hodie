@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="14dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:text="AGORA · ATÉ 12:00" android:textColor="#FFFF7733" android:textSize="11sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:text="foco" android:textColor="#FFF4F4F5" android:textSize="18sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:fontFamily="monospace" android:text="falta 1:24:00" android:textColor="#FFA1A1AA" android:textSize="12sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:layout_marginTop="8dp" android:text="Vídeos 1/2 [+1]" android:textColor="#FFF4F4F5" android:textSize="14sp" />
+</LinearLayout>

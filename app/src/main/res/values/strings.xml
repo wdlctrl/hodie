@@ -4,4 +4,8 @@
     <string name="widget_today_desc">Tarefas de hoje e o bloco de agora</string>
     <string name="widget_capture">hodie · captura</string>
     <string name="widget_capture_desc">Abre a captura com o teclado pronto</string>
+    <string name="widget_habits">hodie · hábitos</string>
+    <string name="widget_habits_desc">Os hábitos de hoje; um toque marca</string>
+    <string name="widget_block">hodie · bloco agora</string>
+    <string name="widget_block_desc">O bloco atual, o tempo que falta, as metas e as tarefas</string>
 </resources>

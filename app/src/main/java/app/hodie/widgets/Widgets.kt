@@ -4,6 +4,9 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,11 +17,14 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -48,6 +54,10 @@ import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.hodie.HodieApp
+import app.hodie.R
+import app.hodie.data.blocks.BlocksDay
+import app.hodie.data.blocks.GoalBump
+import app.hodie.data.db.HabitCheck
 import app.hodie.reminders.ReminderReceiver
 import app.hodie.reminders.Reminders
 import app.hodie.ui.Accent
@@ -184,6 +194,187 @@ class ToggleTaskAction : ActionCallback {
     }
 }
 
+// ---------------------------------------------------------------- Hábitos
+
+class HabitsWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val app = context.applicationContext as HodieApp
+        val first = withContext(Dispatchers.IO) { Widgets.loadHabits(app) }
+        provideContent {
+            val data by remember { Widgets.habitsFlow(app) }.collectAsState(first)
+            HabitsContent(data)
+        }
+    }
+}
+
+class HabitsWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = HabitsWidget()
+}
+
+/** Baixo (4×1): só os hábitos, sem título. Largo: duas colunas. */
+@Composable
+internal fun HabitsContent(d: HabitsWidgetData) {
+    val context = LocalContext.current
+    val accent = Accent.byId(d.accent)
+    val size = LocalSize.current
+    val open = actionStartActivity(openIntent(context, "habits"))
+    Column(GlanceModifier.fillMaxSize().background(W.bg).cornerRadius(16.dp).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 4.dp)) {
+        if (size.height >= 100.dp) Row(
+            GlanceModifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp, bottom = 4.dp).clickable(open),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("HÁBITOS", style = mono(11, W.faint), modifier = GlanceModifier.defaultWeight())
+            val all = d.habits.isNotEmpty() && d.done == d.habits.size
+            Text("${d.done}/${d.habits.size}", style = mono(11, if (all) accent.light else W.faint))
+        }
+        if (d.habits.isEmpty()) {
+            Text(
+                "nenhum hábito para hoje.", style = TextStyle(color = W.c(W.muted), fontSize = 14.sp),
+                modifier = GlanceModifier.padding(vertical = 8.dp).clickable(open),
+            )
+        } else {
+            val columns = if (size.width >= 250.dp) 2 else 1
+            LazyColumn(GlanceModifier.fillMaxSize()) {
+                items(d.habits.chunked(columns), itemId = { it.first().id }) { row ->
+                    Row(GlanceModifier.fillMaxWidth()) {
+                        for (h in row) HabitCell(h, accent.light, GlanceModifier.defaultWeight())
+                        if (row.size < columns) Spacer(GlanceModifier.defaultWeight())
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A célula inteira é o alvo: marca ou desmarca; num numérico, abre o app no valor. */
+@Composable
+private fun HabitCell(h: WidgetHabit, accent: Color, modifier: GlanceModifier) {
+    val context = LocalContext.current
+    val action = if (h.count != null) actionStartActivity(openIntent(context, "habit:${h.id}"))
+    else actionRunCallback<ToggleHabitAction>(actionParametersOf(ToggleHabitAction.HABIT to h.id, ToggleHabitAction.DONE to !h.done))
+    val label = if (h.count != null) "Anotar ${h.name}: ${h.count}" else (if (h.done) "Desmarcar " else "Marcar ") + h.name
+    Row(
+        modifier.height(40.dp).padding(end = 8.dp).clickable(action).semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(h.count ?: if (h.done) "[x]" else if (h.skipped) "[-]" else "[ ]", maxLines = 1, style = mono(13, if (h.done) accent else if (h.count != null) W.muted else W.box))
+        Spacer(GlanceModifier.width(8.dp))
+        Text(h.name, maxLines = 1, style = TextStyle(color = W.c(if (h.done || h.skipped) W.faint else W.text), fontSize = 14.sp), modifier = GlanceModifier.defaultWeight())
+    }
+}
+
+class ToggleHabitAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[HABIT] ?: return
+        val app = context.applicationContext as HodieApp
+        val status = if (parameters[DONE] != false) HabitCheck.STATUS_DONE else null
+        runCatching { app.habits.mark(id, app.habits.today().toString(), status) }
+        Widgets.refresh(context)
+    }
+
+    companion object {
+        val HABIT = ActionParameters.Key<Long>("habit")
+        val DONE = ActionParameters.Key<Boolean>("done")
+    }
+}
+
+// ---------------------------------------------------------------- Bloco agora
+
+class BlockWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val app = context.applicationContext as HodieApp
+        val first = withContext(Dispatchers.IO) { Widgets.loadBlock(app) }
+        provideContent {
+            val data by remember { Widgets.blockFlow(app) }.collectAsState(first)
+            BlockContent(data)
+        }
+    }
+}
+
+class BlockWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = BlockWidget()
+}
+
+@Composable
+internal fun BlockContent(d: BlockWidgetData) {
+    val context = LocalContext.current
+    val accent = Accent.byId(d.accent)
+    val open = actionStartActivity(openIntent(context, null))
+    Column(GlanceModifier.fillMaxSize().background(W.bg).cornerRadius(16.dp).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
+        if (d.title == null) {
+            Text(
+                if (d.setup) "sem blocos. configure em ajustes › blocos." else "sem mais blocos hoje.",
+                style = TextStyle(color = W.c(W.muted), fontSize = 14.sp), modifier = GlanceModifier.fillMaxSize().clickable(open),
+            )
+            return@Column
+        }
+        Column(GlanceModifier.fillMaxWidth().clickable(open)) {
+            Text(
+                if (d.now) "AGORA · ATÉ ${d.end}" else "ÀS ${d.start}", maxLines = 1,
+                style = mono(11, if (d.now) accent.light else W.faint),
+            )
+            Text(d.title.lowercase(), maxLines = 1, style = TextStyle(color = W.c(W.text), fontSize = 18.sp), modifier = GlanceModifier.padding(top = 2.dp))
+            if (d.endsAt != null) Countdown(d.endsAt)
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        if (d.plan) Box(
+            GlanceModifier.fillMaxWidth().height(40.dp).clickable(actionStartActivity(openIntent(context, "plan"))),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text("[planejar o dia]", style = mono(13, accent.light)) }
+        if (d.goals.isNotEmpty() || d.tasks.isNotEmpty()) LazyColumn(GlanceModifier.fillMaxSize()) {
+            // Ids negativos: uma meta e uma tarefa podem ter o mesmo número.
+            items(d.goals, itemId = { -it.id - 1 }) { g -> GoalLine(g, d.start, d.now, accent.light) }
+            items(d.tasks, itemId = { it.id }) { t -> TaskLine(t, accent.light) }
+        }
+    }
+}
+
+/** Contagem regressiva feita pelo sistema: anda sozinha, sem acordar o app. */
+@Composable
+private fun Countdown(endsAt: Long) {
+    val context = LocalContext.current
+    val base = SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis()).coerceAtLeast(0)
+    AndroidRemoteViews(
+        RemoteViews(context.packageName, R.layout.widget_countdown).apply {
+            setChronometer(R.id.widget_countdown, base, "falta %s", true)
+            setChronometerCountDown(R.id.widget_countdown, true)
+        },
+    )
+}
+
+/** [+1] só no bloco que está correndo. */
+@Composable
+private fun GoalLine(g: WidgetGoal, start: String, now: Boolean, accent: Color) {
+    val hit = g.count >= g.target
+    Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(g.name, maxLines = 1, style = TextStyle(color = W.c(if (hit) W.faint else W.text), fontSize = 14.sp), modifier = GlanceModifier.defaultWeight())
+        Text("${g.count}/${g.target}", style = mono(12, if (hit) accent else W.muted), modifier = GlanceModifier.padding(start = 6.dp, end = 4.dp))
+        if (now) Box(
+            GlanceModifier.height(40.dp).padding(horizontal = 6.dp)
+                .clickable(actionRunCallback<BumpGoalAction>(actionParametersOf(BumpGoalAction.GOAL to g.id, BumpGoalAction.START to start)))
+                .semantics { contentDescription = "Somar um em ${g.name}" },
+            contentAlignment = Alignment.Center,
+        ) { Text("[+1]", style = mono(13, accent)) }
+    }
+}
+
+class BumpGoalAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val goal = parameters[GOAL] ?: return
+        val start = parameters[START] ?: return
+        val app = context.applicationContext as HodieApp
+        withContext(Dispatchers.IO) { runCatching { app.blocks.bump(GoalBump(goal, start, 1)) } }
+        Widgets.refresh(context)
+    }
+
+    companion object {
+        val GOAL = ActionParameters.Key<Long>("goal")
+        val START = ActionParameters.Key<String>("start")
+    }
+}
+
 // ---------------------------------------------------------------- Captura
 
 class CaptureWidget : GlanceAppWidget() {
@@ -229,10 +420,22 @@ object Widgets {
 
     suspend fun loadToday(app: HodieApp): TodayWidgetData {
         val lists = app.tasks.lists()
+        return WidgetData.today(lists, day(app), app.ui.prefs.value.accent, app.tasks.today())
+    }
+
+    suspend fun loadHabits(app: HodieApp): HabitsWidgetData {
+        day(app) // rearma: os hábitos de hoje mudam na virada do dia
+        return WidgetData.habits(app.habits.board(), app.ui.prefs.value.accent)
+    }
+
+    suspend fun loadBlock(app: HodieApp): BlockWidgetData =
+        WidgetData.block(day(app), app.tasks.lists(), app.ui.prefs.value.accent, app.tasks.today(), app.agenda::at)
+
+    /** O dia em blocos, armando o próximo redesenho. O alarme é um só para todos os widgets. */
+    private suspend fun day(app: HodieApp): BlocksDay? {
         val day = runCatching { app.blocks.day() }.getOrNull()
-        val today = app.tasks.today()
         arm(app, WidgetData.nextRefresh(day, System.currentTimeMillis(), midnight(), app.agenda::at))
-        return WidgetData.today(lists, day, app.ui.prefs.value.accent, today)
+        return day
     }
 
     fun todayFlow(app: HodieApp): Flow<TodayWidgetData> =
@@ -240,11 +443,21 @@ object Widgets {
             .map { loadToday(app) }
             .flowOn(Dispatchers.IO)
 
-    /** Liga as atualizações: qualquer mudança de tarefa, bloco ou cor redesenha os widgets. */
+    fun habitsFlow(app: HodieApp): Flow<HabitsWidgetData> =
+        combine(app.habits.observeBoard(), app.ui.prefs, tick) { _, _, _ -> }
+            .map { loadHabits(app) }
+            .flowOn(Dispatchers.IO)
+
+    fun blockFlow(app: HodieApp): Flow<BlockWidgetData> =
+        combine(app.tasks.observeLists(), app.blocks.version, app.ui.prefs, tick) { _, _, _, _ -> }
+            .map { loadBlock(app) }
+            .flowOn(Dispatchers.IO)
+
+    /** Liga as atualizações: qualquer mudança de tarefa, hábito, bloco ou cor redesenha os widgets. */
     @OptIn(FlowPreview::class)
     fun start(app: HodieApp) {
         app.appScope.launch {
-            combine(app.tasks.observeLists(), app.blocks.version, app.ui.prefs) { _, _, _ -> }
+            combine(app.tasks.observeLists(), app.habits.observeBoard(), app.blocks.version, app.ui.prefs) { _, _, _, _ -> }
                 .debounce(400)
                 .collect { refresh(app) }
         }
@@ -252,10 +465,7 @@ object Widgets {
 
     suspend fun refresh(context: Context) {
         tick.value++
-        runCatching {
-            TodayWidget().updateAll(context)
-            CaptureWidget().updateAll(context)
-        }
+        for (w in listOf(TodayWidget(), HabitsWidget(), BlockWidget(), CaptureWidget())) runCatching { w.updateAll(context) }
     }
 
     /** Próximo redesenho sozinho. RTC sem acordar o aparelho: com a tela apagada ninguém vê o widget. */
@@ -266,7 +476,9 @@ object Widgets {
             Intent(context, ReminderReceiver::class.java).setAction(ACTION_REFRESH),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        am.set(AlarmManager.RTC, at + 1_000, pi)
+        // Exato quando dá: o impreciso pode atrasar muito e o "agora" ficaria no bloco errado.
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, at + 1_000, pi)
+        else am.set(AlarmManager.RTC, at + 1_000, pi)
     }
 
     private fun midnight(): Long {
