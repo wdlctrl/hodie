@@ -2,6 +2,12 @@
 
 ## Próxima versão
 
+**Anexos**
+- Tarefas, passos, projetos e áreas recebem arquivos de qualquer tipo, até 25 MB cada, pelo app ou pelo painel (dá para arrastar para a janela da tarefa). Um clipe na lista mostra quem tem anexo.
+- No app, tocar abre o arquivo em outro app. No painel, imagem, PDF e texto abrem no navegador; o resto é baixado.
+- Os anexos vão no backup e voltam na restauração. Apagar a tarefa apaga os arquivos. Numa tarefa que repete, eles ficam na que foi concluída.
+- Banco v10: `task_attachments`.
+
 **Painel**
 - O conteúdo usa mais da tela em monitores largos: até 1800px, antes 1320px. O campo de captura também ficou mais largo.
 - Sem o aviso de "conexão não é particular": Ajustes › painel › [salvar certificado] gera um certificado para instalar uma vez em cada PC. Só vale para endereços de rede local, e continua valendo quando o IP do celular muda. Nesta atualização o certificado do painel é trocado: quem já tinha aceitado o antigo confere e aceita de novo, ou instala o novo.

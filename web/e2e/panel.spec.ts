@@ -64,6 +64,42 @@ test('editor cria com subtarefa, avisa erro sem perder o texto e edita', async (
   await expect(page.getByRole('button', { name: 'Proposta final', exact: true })).toBeVisible()
 })
 
+test('anexos: vão ao salvar, um que falha não duplica a tarefa, e saem', async ({ phone, open }) => {
+  const page = await open()
+  await expect(page.getByText('nada para hoje.')).toBeVisible()
+  await page.keyboard.press('n')
+  const dialog = page.getByRole('dialog', { name: 'Nova tarefa' })
+  await dialog.getByLabel('Título').fill('Boleto')
+  await dialog.getByLabel('Data', { exact: true }).fill(TODAY)
+  const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('x') })
+  await dialog.getByLabel('Anexar arquivo').setInputFiles([pdf('conta março.pdf'), pdf('recibo.pdf')])
+  await expect(dialog.getByText('vai ao salvar')).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'Apagar anexo recibo.pdf' }).click()
+
+  phone.fail.set('POST /api/tasks/1/attachments', { status: 400, error: 'Sem espaço.' })
+  await dialog.getByRole('button', { name: 'Salvar' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('conta março.pdf: Sem espaço.')
+  phone.fail.clear()
+  await dialog.getByRole('button', { name: 'Salvar' }).click()
+  await expect(dialog).toBeHidden()
+  expect(phone.tasks.map((t) => [t.title, t.attachments.map((a) => a.name)])).toEqual([['Boleto', ['conta março.pdf']]])
+  await expect(page.getByRole('img', { name: 'com anexo' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Boleto', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Tarefa' })
+  await expect(edit.getByRole('link', { name: 'conta março.pdf' })).toHaveAttribute('href', /^\/api\/attachments\/\d+$/)
+  await expect(edit.getByText('1,2 MB')).toBeVisible()
+  // Arrastado para a janela, vai na hora.
+  const data = await page.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'foto.png')); return d })
+  await page.dispatchEvent('body', 'drop', { dataTransfer: data })
+  await expect(edit.getByRole('link', { name: 'foto.png' })).toBeVisible()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  page.on('dialog', (d) => d.accept())
+  await edit.getByRole('button', { name: 'Apagar anexo conta março.pdf' }).click()
+  await expect(edit.getByRole('link', { name: 'conta março.pdf' })).toHaveCount(0)
+  expect(phone.tasks[0].attachments).toHaveLength(1)
+})
+
 test('projeto ganha passo e o progresso anda', async ({ phone, open }) => {
   const site = phone.task({ title: 'Site', kind: 'project', client: 'Padaria' })
   phone.task({ title: 'Wireframe', parentId: site.id })

@@ -47,6 +47,8 @@ class TaskRepository(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** Chamado depois de cada mudança (reagenda os avisos). */
     private val onChanged: () -> Unit = {},
+    /** Uma tarefa foi apagada: os arquivos dos anexos dela sobraram. */
+    private val onDeleted: () -> Unit = {},
 ) {
     private val dao get() = db.tasks()
 
@@ -55,16 +57,16 @@ class TaskRepository(
     private fun isToday(epochMs: Long) =
         Instant.ofEpochMilli(epochMs).atZone(zone()).toLocalDate() == today()
 
-    suspend fun lists(): TaskLists = TaskBoard.build(dao.all(), dao.tagRows(), today(), ::isToday)
+    suspend fun lists(): TaskLists = TaskBoard.build(dao.all(), dao.tagRows(), db.attachments().all(), today(), ::isToday)
 
     fun observeLists(): Flow<TaskLists> =
-        combine(dao.observeAll(), dao.observeTagRows()) { tasks, tags ->
-            TaskBoard.build(tasks, tags, today(), ::isToday)
+        combine(dao.observeAll(), dao.observeTagRows(), db.attachments().observeAll()) { tasks, tags, files ->
+            TaskBoard.build(tasks, tags, files, today(), ::isToday)
         }
 
     suspend fun get(id: Long): TaskView? {
         val task = dao.get(id) ?: return null
-        return TaskBoard.single(task, dao.all(), dao.tagRows(), today())
+        return TaskBoard.single(task, dao.all(), dao.tagRows(), db.attachments().all(), today())
     }
 
     suspend fun tags(): List<TagView> = db.tags().all().map { TagView(it.id, it.name, it.color) }
@@ -213,6 +215,7 @@ class TaskRepository(
      * Concluir uma tarefa repetida cria a próxima, com título, notas, prioridade, tags e aviso.
      * Diária e semanal pulam para depois de hoje (não nascem atrasadas);
      * mensal e anual avançam uma vez a partir do vencimento, para a conta atrasada não sumir.
+     * Os anexos ficam na concluída (o boleto deste mês não é o do próximo).
      */
     suspend fun setDone(id: Long, done: Boolean): CompleteResult? {
         val nextId = db.withTransaction {
@@ -249,7 +252,7 @@ class TaskRepository(
 
     suspend fun delete(id: Long): Boolean {
         val gone = dao.delete(id) > 0
-        if (gone) onChanged()
+        if (gone) { onChanged(); onDeleted() }
         return gone
     }
 

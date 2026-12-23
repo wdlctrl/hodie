@@ -31,7 +31,7 @@ export class Phone {
     const t: Task = {
       id: this.nextId++, parentId: null, notes: null, dueDate: null, dueTime: null, priority: 0, recurrence: null,
       recurrenceLabel: null, remind: false, completedAt: null, overdue: false, tags: [], subtasks: [], kind: null, client: null,
-      later: false, project: null, stageId: null, stages: [], quantity: null, url: null, domain: null, history: [], ...o,
+      later: false, project: null, stageId: null, stages: [], quantity: null, url: null, domain: null, history: [], attachments: [], ...o,
     }
     t.overdue = !!t.dueDate && t.dueDate < TODAY && !t.completedAt
     this.tasks.push(t)
@@ -93,7 +93,7 @@ export class Phone {
     t.overdue = !!t.dueDate && t.dueDate < TODAY && !t.completedAt
   }
 
-  private answer(method: string, path: string, body: any): unknown {
+  private answer(method: string, path: string, body: any, name = ''): unknown {
     let m: RegExpMatchArray | null
     const find = (id: string) => this.tasks.find((t) => t.id === Number(id))!
     switch (`${method} ${path}`) {
@@ -138,6 +138,15 @@ export class Phone {
       case 'POST /api/plan/done': this.plannedAt = Date.parse('2026-12-22T07:10:00-03:00'); return this.plan()
     }
     if ((m = path.match(/^\/api\/tasks\/(\d+)\/done$/))) { find(m[1]).completedAt = body.done ? 1 : null; return { task: this.full(find(m[1])), next: null } }
+    if ((m = path.match(/^\/api\/tasks\/(\d+)\/attachments$/))) {
+      const a = { id: this.nextId++, name, mime: 'application/pdf', size: 1_234_567 }
+      find(m[1]).attachments.push(a)
+      return a
+    }
+    if ((m = path.match(/^\/api\/attachments\/(\d+)$/)) && method === 'DELETE') {
+      for (const t of this.tasks) t.attachments = t.attachments.filter((a) => a.id !== Number(m![1]))
+      return null
+    }
     if (path.endsWith('/material')) return { links: [], books: [] }
     if ((m = path.match(/^\/api\/tasks\/(\d+)$/))) {
       if (method === 'PUT') this.save(find(m[1]), body)
@@ -162,7 +171,7 @@ export class Phone {
     if (!this.paired && !path.startsWith('/api/auth')) return route.fulfill({ status: 401, json: { error: 'não pareado' } })
     let body: any = null
     try { body = req.postDataJSON() } catch { /* arquivo de backup */ }
-    const out = this.answer(method, path, body)
+    const out = this.answer(method, path, body, new URL(req.url()).searchParams.get('name') ?? '')
     if (out === undefined) { this.unknown.push(`${method} ${path}`); return route.fulfill({ status: 404, json: { error: 'Não encontrado.' } }) }
     if (out === null) return route.fulfill({ status: 204 })
     return route.fulfill({ json: out })

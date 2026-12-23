@@ -1,6 +1,7 @@
 package app.hodie.data.tasks
 
 import app.hodie.data.db.Task
+import app.hodie.data.db.TaskAttachment
 import app.hodie.data.db.TaskTagRow
 import app.hodie.data.links.UrlNorm
 import kotlinx.serialization.Serializable
@@ -42,6 +43,7 @@ data class TaskView(
     val domain: String? = null,
     /** Numa lista, os itens já usados que estão fora dela (viram sugestão). Os da lista ficam em subtasks. */
     val history: List<TaskView> = emptyList(),
+    val attachments: List<AttachmentView> = emptyList(),
 )
 
 /**
@@ -74,10 +76,11 @@ object TaskBoard {
     fun build(
         tasks: List<Task>,
         tagRows: List<TaskTagRow>,
+        attachments: List<TaskAttachment>,
         today: LocalDate,
         completedToday: (Long) -> Boolean,
     ): TaskLists {
-        val view = Viewer(tasks, tagRows, today)
+        val view = Viewer(tasks, tagRows, attachments, today)
         val day = today.toString()
         // Passos de projeto entram nas listas como tarefas; o projeto em si não. Listas de compras e itens ficam de fora.
         val projectIds = tasks.filter { it.parentId == null && it.kind in Task.KINDS }.mapTo(HashSet()) { it.id }
@@ -108,10 +111,11 @@ object TaskBoard {
     /** O próximo passo: o primeiro aberto na ordem do projeto. */
     fun nextStep(project: TaskView): TaskView? = project.subtasks.firstOrNull { it.completedAt == null }
 
-    fun single(task: Task, tasks: List<Task>, tagRows: List<TaskTagRow>, today: LocalDate): TaskView =
-        Viewer(tasks, tagRows, today).of(task)
+    fun single(task: Task, tasks: List<Task>, tagRows: List<TaskTagRow>, attachments: List<TaskAttachment>, today: LocalDate): TaskView =
+        Viewer(tasks, tagRows, attachments, today).of(task)
 
-    private class Viewer(tasks: List<Task>, tagRows: List<TaskTagRow>, today: LocalDate) {
+    private class Viewer(tasks: List<Task>, tagRows: List<TaskTagRow>, attachments: List<TaskAttachment>, today: LocalDate) {
+        private val files = attachments.groupBy({ it.taskId }, { AttachmentView(it) })
         private val day = today.toString()
         private val children = tasks.filter { it.parentId != null }.groupBy { it.parentId!! }
             .mapValues { (_, cs) -> cs.sortedWith(compareBy({ it.position }, { it.id })) }
@@ -168,6 +172,7 @@ object TaskBoard {
             domain = t.url?.let(UrlNorm::domainOf),
             history = if (t.kind != Task.KIND_LIST) emptyList()
             else children[t.id].orEmpty().filter { it.later }.sortedBy { it.title.lowercase() }.map(::of),
+            attachments = files[t.id].orEmpty(),
         )
     }
 }

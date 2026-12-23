@@ -167,6 +167,20 @@ fun RepeatIcon(color: Color, size: Dp = 13.dp) = Canvas(Modifier.size(size)) {
 
 /** Ícone de sino (lembrete). */
 @Composable
+fun ClipIcon(color: Color, size: Dp = 13.dp) = Canvas(Modifier.size(size)) {
+    val s = this.size.minDimension
+    val p = Path().apply {
+        moveTo(s * 0.72f, s * 0.3f)
+        lineTo(s * 0.72f, s * 0.68f)
+        cubicTo(s * 0.72f, s * 1.0f, s * 0.26f, s * 1.0f, s * 0.26f, s * 0.68f)
+        lineTo(s * 0.26f, s * 0.26f)
+        cubicTo(s * 0.26f, s * 0.02f, s * 0.57f, s * 0.02f, s * 0.57f, s * 0.26f)
+        lineTo(s * 0.57f, s * 0.64f)
+    }
+    drawPath(p, color, style = Stroke(width = s * 0.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+@Composable
 fun BellIcon(color: Color, size: Dp = 13.dp) = Canvas(Modifier.size(size)) {
     val w = this.size.width
     val h = this.size.height

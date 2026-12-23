@@ -146,6 +146,22 @@ class AndroidRestorerTest {
     }
 
     @Test
+    fun `anexos vão no export e voltam na restauração`() {
+        task(1, "Boleto")
+        val a = io { app.attachments.add(1, "boleto.pdf", null, "conteúdo".byteInputStream()) }
+        val zip = export()
+        io { app.attachments.delete(a.id); app.attachments.add(1, "depois.txt", null, "x".byteInputStream()) }
+
+        assertEquals(1, io { restorer.inspect(zip) }.attachments)
+        io { restorer.apply(zip) }
+
+        val (view, file) = io { app.attachments.open(a.id) }!!
+        assertEquals("boleto.pdf", view.name)
+        assertEquals("conteúdo", file.readText())
+        assertEquals(1, app.exporter.attachmentsDir.list()!!.size)
+    }
+
+    @Test
     fun `capa com caminho perigoso é recusada`() {
         seed()
         val snapshot = File(app.cacheDir, "s.sqlite").also { app.exporter.snapshotTo(it) }

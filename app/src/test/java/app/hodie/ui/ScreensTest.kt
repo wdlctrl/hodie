@@ -122,6 +122,45 @@ class ScreensTest {
         until("título novo") { app.tasks.get(t.id)!!.title.contains("Nova: ") }
     }
 
+    @Test fun anexo_escolhido_vai_ao_salvar_abre_e_sai() {
+        tap("tasks")
+        tapLabel("Nova tarefa")
+        type("Título", "Boleto")
+        tap("[anexar arquivo]")
+        val uri = android.net.Uri.parse("content://fotos/conta.pdf")
+        shadowOf(app.contentResolver).registerInputStream(uri, "conteúdo".byteInputStream())
+        val asked = shadowOf(ui.activity).nextStartedActivityForResult
+        ui.runOnUiThread { shadowOf(ui.activity).receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri)) }
+        see("conta.pdf"); see("vai ao salvar")
+        tap("Salvar")
+        until("tarefa com anexo") { app.tasks.lists().backlog.singleOrNull()?.attachments?.size == 1 }
+        val t = io { app.tasks.lists() }.backlog.single()
+
+        io { app.tasks.update(t.id, TaskInput("Boleto", dueDate = today)) }
+        see(hasContentDescription("com anexo"))
+        tap("Boleto")
+        System.getenv("SHOT")?.let { see("Anexos · 1"); shot(it) }
+        while (shadowOf(ui.activity).nextStartedActivity != null) Unit // o seletor, já respondido
+        tap("conta.pdf")
+        ui.waitUntil("abre em outro app", 10_000) { shadowOf(ui.activity).peekNextStartedActivity() != null }
+        val view = shadowOf(ui.activity).nextStartedActivity
+        assertEquals(android.content.Intent.ACTION_VIEW to "application/pdf", view.action to view.type)
+        assertEquals("app.hodie.files", view.data!!.authority)
+        assertEquals("conteúdo", app.contentResolver.openInputStream(view.data!!)!!.use { it.readBytes().decodeToString() })
+
+        tapLabel("Apagar anexo conta.pdf")
+        tap("Apagar")
+        until("anexo apagado") { app.tasks.get(t.id)!!.attachments.isEmpty() }
+        assertEquals(0, app.exporter.attachmentsDir.list()!!.size)
+    }
+
+    private fun shot(path: String) = ui.runOnUiThread {
+        val v = ui.activity.window.decorView
+        val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(b))
+        java.io.File(path).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun projeto_ganha_passo_e_o_progresso_anda() {
         val p = io { app.tasks.create(TaskInput("Site", kind = "project")) }
         io { app.tasks.create(TaskInput("Wireframe", parentId = p.id)) }

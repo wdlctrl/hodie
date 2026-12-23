@@ -20,6 +20,8 @@ class TestDb {
     var changes = 0
     val zone: ZoneId = ZoneOffset.UTC
     val tasks = TaskRepository(db, now = { now }, zone = { zone }, onChanged = { changes++ })
+    val attachmentsDir: java.io.File = java.nio.file.Files.createTempDirectory("anexos").toFile()
+    val attachments = AttachmentRepository(db, java.io.File(attachmentsDir, "live"), java.io.File(attachmentsDir, "tmp"), now = { now })
     val lists = ListRepository(db, now = { now })
     val habits = app.hodie.data.habits.HabitRepository(db, now = { now }, zone = { zone }, onChanged = { changes++ })
     val coversDir: java.io.File = java.nio.file.Files.createTempDirectory("covers").toFile()
@@ -29,7 +31,7 @@ class TestDb {
 
     fun at(iso: String): Long = LocalDateTime.parse(iso).toInstant(ZoneOffset.UTC).toEpochMilli()
 
-    fun close() { db.close(); coversDir.deleteRecursively() }
+    fun close() { db.close(); coversDir.deleteRecursively(); attachmentsDir.deleteRecursively() }
 }
 
 // Room proíbe transação na thread principal; o teste roda nela.

@@ -8,6 +8,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import app.hodie.data.db.AppDatabase
 import app.hodie.data.db.Setting
+import app.hodie.data.tasks.AttachmentRepository
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -30,6 +31,7 @@ data class BackupSummary(
     /** Linhas por tabela, só as que têm dados. */
     val counts: Map<String, Int>,
     val covers: Int = 0,
+    val attachments: Int = 0,
 )
 
 /** Backup recusado. A mensagem vai para o painel como está. */
@@ -44,13 +46,13 @@ interface BackupRestorer {
 }
 
 /**
- * Restaura o .zip do [Exporter] (PLANO.md 2.4) a partir do hodie.sqlite e da pasta covers/.
+ * Restaura o .zip do [Exporter] (PLANO.md 2.4) a partir do hodie.sqlite e das pastas covers/ e attachments/.
  *
  * - Backup de versão anterior passa pelas migrações do Room numa cópia temporária antes de ser lido.
  *   Backup de versão mais nova que o app é recusado.
  * - paired_browsers não é tocado: o navegador que pediu a restauração continua pareado.
  * - Antes de apagar, guarda um export completo do estado atual em files/backups (os [KEEP_SAFETY] últimos).
- * - As capas só trocam depois do commit do banco; se o banco falhar, nada muda.
+ * - As capas e os anexos só trocam depois do commit do banco; se o banco falhar, nada muda.
  */
 class AndroidRestorer(
     private val context: Context,
@@ -58,14 +60,15 @@ class AndroidRestorer(
     private val exporter: Exporter,
 ) : BackupRestorer {
 
-    private class Extracted(val sqlite: File, val covers: File, val coverCount: Int, val exportedAt: String?, val version: Int)
+    private class Extracted(val sqlite: File, val covers: File, val attachments: File, val exportedAt: String?, val version: Int)
 
     override suspend fun inspect(zip: File): BackupSummary = withBackup(zip) { backup, x ->
         BackupSummary(
             exportedAt = x.exportedAt,
             schemaVersion = x.version,
             counts = copiedTables(backup).associateWith { count(backup, it) }.filterValues { it > 0 },
-            covers = x.coverCount,
+            covers = x.covers.list().orEmpty().size,
+            attachments = x.attachments.list().orEmpty().size,
         )
     }
 
@@ -101,7 +104,8 @@ class AndroidRestorer(
                 )
             }
         }
-        swapCovers(x.covers)
+        swapDir(x.covers, exporter.coversDir)
+        swapDir(x.attachments, exporter.attachmentsDir)
     }
 
     /**
@@ -134,7 +138,7 @@ class AndroidRestorer(
         }
         val sqlite = File(work, "backup.sqlite")
         val covers = File(work, "covers").apply { mkdirs() }
-        var coverCount = 0
+        val attachments = File(work, "attachments").apply { mkdirs() }
         val exportedAt = file.use { z ->
             val entry = z.getEntry(SQLITE_ENTRY) ?: z.getEntry(OLD_SQLITE_ENTRY)
                 ?: throw InvalidBackup("O .zip não tem o $SQLITE_ENTRY. É um export do hodie?")
@@ -143,13 +147,8 @@ class AndroidRestorer(
                 throw InvalidBackup("O $SQLITE_ENTRY do .zip não é um banco SQLite.")
             }
 
-            for (e in z.entries()) {
-                if (e.isDirectory || !e.name.startsWith(Exporter.COVERS_PREFIX)) continue
-                val name = e.name.removePrefix(Exporter.COVERS_PREFIX)
-                if (!Exporter.isSafeCoverName(name)) throw InvalidBackup("Nome de capa inválido no .zip: ${e.name}")
-                z.getInputStream(e).use { input -> File(covers, name).outputStream().use { copyLimited(input, it, MAX_COVER_BYTES) } }
-                coverCount++
-            }
+            extractDir(z, Exporter.COVERS_PREFIX, covers, MAX_COVER_BYTES, "capa")
+            extractDir(z, Exporter.ATTACHMENTS_PREFIX, attachments, AttachmentRepository.MAX_BYTES, "anexo")
 
             (z.getEntry(JSON_ENTRY) ?: z.getEntry(OLD_JSON_ENTRY))?.takeIf { it.size <= MAX_JSON_FOR_HEADER }?.let { e ->
                 runCatching {
@@ -167,7 +166,16 @@ class AndroidRestorer(
             throw InvalidBackup("O backup é de uma versão mais nova do app (esquema v$version; o app está na v${AppDatabase.VERSION}). Atualize o app antes.")
         }
         if (version < AppDatabase.VERSION) migrate(sqlite, version)
-        return Extracted(sqlite, covers, coverCount, exportedAt, version)
+        return Extracted(sqlite, covers, attachments, exportedAt, version)
+    }
+
+    private fun extractDir(z: ZipFile, prefix: String, into: File, limit: Long, what: String) {
+        for (e in z.entries()) {
+            if (e.isDirectory || !e.name.startsWith(prefix)) continue
+            val name = e.name.removePrefix(prefix)
+            if (!Exporter.isSafeName(name)) throw InvalidBackup("Nome de $what inválido no .zip: ${e.name}")
+            z.getInputStream(e).use { input -> File(into, name).outputStream().use { copyLimited(input, it, limit) } }
+        }
     }
 
     /** Leva a cópia do backup até a versão atual com as mesmas migrações do app. */
@@ -258,11 +266,10 @@ class AndroidRestorer(
         }
     }
 
-    /** Troca files/covers pela pasta extraída. Roda depois do commit do banco. */
-    private fun swapCovers(staged: File) {
-        val live = exporter.coversDir
-        val old = File(live.parentFile, "covers.old-${System.nanoTime()}")
-        if (live.exists() && !live.renameTo(old)) throw IOException("Não consegui trocar a pasta de capas.")
+    /** Troca a pasta [live] (capas, anexos) pela extraída. Roda depois do commit do banco. */
+    private fun swapDir(staged: File, live: File) {
+        val old = File(live.parentFile, "${live.name}.old-${System.nanoTime()}")
+        if (live.exists() && !live.renameTo(old)) throw IOException("Não consegui trocar a pasta ${live.name}.")
         if (!staged.renameTo(live)) {
             // cacheDir e filesDir podem estar em volumes diferentes: copia.
             staged.copyRecursively(live, overwrite = true)

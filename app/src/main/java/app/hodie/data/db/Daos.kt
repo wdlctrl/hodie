@@ -99,6 +99,23 @@ interface TaskDao {
 }
 
 @Dao
+interface AttachmentDao {
+    @Insert suspend fun insert(row: TaskAttachment): Long
+
+    @Query("SELECT * FROM task_attachments ORDER BY id")
+    suspend fun all(): List<TaskAttachment>
+
+    @Query("SELECT * FROM task_attachments ORDER BY id")
+    fun observeAll(): Flow<List<TaskAttachment>>
+
+    @Query("SELECT * FROM task_attachments WHERE id = :id")
+    suspend fun get(id: Long): TaskAttachment?
+
+    @Query("DELETE FROM task_attachments WHERE id = :id")
+    suspend fun delete(id: Long): Int
+}
+
+@Dao
 interface TagDao {
     @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE")
     suspend fun all(): List<Tag>

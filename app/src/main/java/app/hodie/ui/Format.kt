@@ -39,6 +39,13 @@ object Format {
     }
 
     /** Linha de baixo de uma tarefa: quando, hora, repetição. Prioridade e tags vão à parte. */
+    /** "812 B", "34 KB", "1,2 MB". */
+    fun fileSize(bytes: Long): String = when {
+        bytes < 1_000 -> "$bytes B"
+        bytes < 1_000_000 -> "${Math.round(bytes / 1_000.0)} KB"
+        else -> "%.1f MB".format(java.util.Locale.ROOT, bytes / 1_000_000.0).replace('.', ',')
+    }
+
     fun taskMeta(t: TaskView, today: LocalDate): String {
         val parts = mutableListOf<String>()
         val due = t.dueDate?.let(LocalDate::parse)

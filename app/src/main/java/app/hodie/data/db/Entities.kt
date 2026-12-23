@@ -270,6 +270,25 @@ data class LinkTag(
     @ColumnInfo(name = "tag_id") val tagId: Long,
 )
 
+/** v10. Arquivo anexado a uma tarefa, passo, projeto ou área. Fica em files/attachments/, com o nome em [file]. */
+@Entity(
+    tableName = "task_attachments",
+    foreignKeys = [ForeignKey(entity = Task::class, parentColumns = ["id"], childColumns = ["task_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("task_id")],
+)
+data class TaskAttachment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "task_id") val taskId: Long,
+    /** Nome original, como a pessoa vê. */
+    val name: String,
+    val mime: String,
+    /** Em bytes. */
+    val size: Long,
+    /** Nome do arquivo guardado, gerado pelo app. */
+    val file: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
 // ---------- Material do projeto ----------
 
 /** Link ligado a um projeto ou área (material de consulta). Apagar um dos dois desfaz a ligação. */

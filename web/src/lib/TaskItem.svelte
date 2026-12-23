@@ -30,7 +30,7 @@
       {:else}
         <div class="title" class:struck={isDone}>{task.title}</div>
       {/if}
-      {#if meta || (showTags && task.tags.length) || (showProject && task.project) || (!isDone && (task.recurrence || task.remind))}
+      {#if meta || (showTags && task.tags.length) || (showProject && task.project) || task.attachments.length || (!isDone && (task.recurrence || task.remind))}
         <div class="meta" class:late={task.overdue && !isDone}>
           {#if showProject && task.project}<span class="proj">› {task.project}</span>{/if}
           {#if meta}<span>{meta}</span>{/if}
@@ -39,6 +39,9 @@
           {/if}
           {#if !isDone && task.remind}
             <svg class="ico" viewBox="0 0 24 24" role="img" aria-label="com aviso"><title>avisa no dia</title><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10.5 20h3" /></svg>
+          {/if}
+          {#if task.attachments.length}
+            <svg class="ico" viewBox="0 0 24 24" role="img" aria-label="com anexo"><title>{task.attachments.map((a) => a.name).join(', ')}</title><path d="M17 7v9.5a5.4 5.4 0 0 1-10.8 0V6.3a3.7 3.7 0 0 1 7.4 0v9.2" /></svg>
           {/if}
           {#if showTags}{#each task.tags as tag (tag.id)}<span class="tag">#{tag.name}</span>{/each}{/if}
         </div>

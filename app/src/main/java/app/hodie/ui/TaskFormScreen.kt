@@ -109,6 +109,10 @@ fun TaskFormScreen(app: HodieApp, screen: Screen.TaskForm, onDone: () -> Unit) {
     var allTags by remember { mutableStateOf(listOf<String>()) }
     var newTag by remember { mutableStateOf("") }
     val pendingSubs = remember { mutableStateListOf<String>() }
+    val pendingFiles = remember { mutableStateListOf<PickedFile>() }
+    /** Criada num salvar que falhou depois (num anexo): salvar de novo atualiza em vez de duplicar. */
+    var createdId by remember { mutableStateOf<Long?>(null) }
+    var saving by remember { mutableStateOf(false) }
     var newSub by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var pickDate by remember { mutableStateOf(false) }
@@ -147,17 +151,26 @@ fun TaskFormScreen(app: HodieApp, screen: Screen.TaskForm, onDone: () -> Unit) {
             kind = if (parent == null) kind else null,
             client = if (parent == null) (if (isProject) client.trim() else "") else null,
         )
+        if (saving) return@launch
+        saving = true
         try {
-            val id = screen.id
-            if (id == null) {
-                val created = app.tasks.create(input)
-                for (s in pendingSubs) app.tasks.create(TaskInput(s, parentId = created.id))
-            } else {
-                app.tasks.update(id, input)
+            val id = screen.id ?: createdId
+            val taskId = if (id == null) app.tasks.create(input).id.also { createdId = it } else id.also { app.tasks.update(it, input) }
+            while (pendingSubs.isNotEmpty()) {
+                app.tasks.create(TaskInput(pendingSubs.first(), parentId = taskId))
+                pendingSubs.removeAt(0)
             }
-            onDone()
+            val failed = mutableListOf<String>()
+            for (f in pendingFiles.toList()) {
+                val e = attach(app, taskId, f)
+                if (e == null) pendingFiles.remove(f) else failed += e
+            }
+            if (failed.isEmpty()) onDone()
+            else error = "A tarefa foi salva, mas sem estes anexos:\n" + failed.joinToString("\n") + "\nTire-os da lista ou salve de novo."
         } catch (e: BadInput) {
             error = e.message
+        } finally {
+            saving = false
         }
     }
 
@@ -292,6 +305,8 @@ fun TaskFormScreen(app: HodieApp, screen: Screen.TaskForm, onDone: () -> Unit) {
             }
 
             Field("Notas", notes, { notes = it }, singleLine = false)
+
+            AttachmentsSection(app, screen.id, task?.attachments.orEmpty(), pendingFiles) { reload++ }
 
             if (task?.parentId == null && screen.parentId == null) {
                 val subs = task?.subtasks.orEmpty()

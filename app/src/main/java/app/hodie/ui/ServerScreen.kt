@@ -150,7 +150,7 @@ internal fun CertFingerprint(fp: String) {
 }
 
 private val TABLE_LABELS = mapOf(
-    "tasks" to "tarefas", "habits" to "hábitos", "habit_checks" to "marcações de hábito",
+    "tasks" to "tarefas", "task_attachments" to "anexos", "habits" to "hábitos", "habit_checks" to "marcações de hábito",
     "books" to "livros", "links" to "links", "captures" to "capturas",
 )
 

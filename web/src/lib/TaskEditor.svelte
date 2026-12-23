@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { api, type ProjectKind, type Tag, type Task } from '../api'
-  import { repeatMode, repeatRule } from '../format'
+  import { MAX_ATTACHMENT, api, attachmentUrl, type Attachment, type ProjectKind, type Tag, type Task } from '../api'
+  import { fileSize, repeatMode, repeatRule } from '../format'
   import Modal from './Modal.svelte'
   import TagInput from './TagInput.svelte'
 
@@ -31,13 +31,20 @@
   const isProject = $derived(kind !== 'task')
   let newSub = $state('')
   let pendingSubs = $state<string[]>([])
+  let pendingFiles = $state<File[]>([])
+  let fileError = $state<string | null>(null)
+  let sending = $state<string | null>(null)
+  let dragging = $state(false)
+  /** Criada num salvar que falhou depois (num anexo): salvar de novo atualiza em vez de duplicar. */
+  let createdId = $state<number | null>(null)
+  let saving = $state(false)
   let error = $state<string | null>(null)
   let titleInput = $state<HTMLInputElement>()
 
   // Foto do formulário ao abrir, para saber se há mudança não salva.
   const snap = () => JSON.stringify([title, notes, dueDate, dueTime, remind, repeat, priority, chosen, pendingSubs, newSub, kind, client])
   let initial = $state(snap())
-  const dirty = $derived(snap() !== initial)
+  const dirty = $derived(snap() !== initial || pendingFiles.length > 0 || sending !== null)
 
   async function load(fill: boolean) {
     if (id === null) { titleInput?.focus(); return }
@@ -63,6 +70,7 @@
   const hasDate = $derived(!!dueDate || !!dueTime || repeat !== 'none')
   async function save(e?: SubmitEvent) {
     e?.preventDefault()
+    if (saving || sending) return
     const date = dueDate || (repeat !== 'none' || dueTime ? today : '')
     // Projeto: a data é o prazo; sem hora, aviso nem repetição.
     const input = {
@@ -75,19 +83,54 @@
       parentId: task?.parentId ?? null,
       ...(task?.parentId ? {} : { kind, client: isProject ? client.trim() : '' }),
     }
+    saving = true
+    error = null
     try {
-      if (id === null) {
-        const created = await api.createTask(input)
-        for (const s of pendingSubs) await api.createTask({ title: s, parentId: created.id })
-      } else {
-        await api.updateTask(id, input)
+      let target = id ?? createdId
+      if (target === null) target = createdId = (await api.createTask(input)).id
+      else await api.updateTask(target, input)
+      while (pendingSubs.length) {
+        await api.createTask({ title: pendingSubs[0], parentId: target })
+        pendingSubs = pendingSubs.slice(1)
       }
+      pendingFiles = await sendFiles(target, pendingFiles)
       onChanged()
-      onClose()
+      if (!pendingFiles.length) onClose()
     } catch (err) {
       error = (err as Error).message
+    } finally {
+      saving = false
     }
   }
+
+  /** Envia um por um; devolve os que não foram, com o motivo em fileError. */
+  async function sendFiles(target: number, files: File[]): Promise<File[]> {
+    const left: File[] = []
+    const errors: string[] = []
+    for (const f of files) {
+      sending = f.name
+      try { await api.attach(target, f) } catch (err) { left.push(f); errors.push(`${f.name}: ${(err as Error).message}`) }
+    }
+    sending = null
+    fileError = errors.length ? errors.join('\n') : null
+    return left
+  }
+  async function addFiles(list: FileList | null | undefined) {
+    const files = [...(list ?? [])]
+    if (!files.length || sending) return
+    const big = files.filter((f) => f.size > MAX_ATTACHMENT)
+    const ok = files.filter((f) => f.size <= MAX_ATTACHMENT)
+    if (id === null) { pendingFiles = [...pendingFiles, ...ok]; fileError = null }
+    else if (ok.length) { await sendFiles(id, ok); await load(false); onChanged() }
+    if (big.length) fileError = [fileError, `${big.map((f) => f.name).join(', ')}: passa de 25 MB.`].filter(Boolean).join('\n')
+  }
+  async function detach(a: Attachment) {
+    if (!confirm(`Apagar o anexo "${a.name}"?`)) return
+    try { await api.detach(a.id); fileError = null } catch (err) { fileError = (err as Error).message }
+    await load(false)
+    onChanged()
+  }
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
 
   async function remove() {
     if (id === null || !confirm(`Excluir "${title}"${task?.subtasks.length ? (isProject ? ' e os passos' : ' e as subtarefas') : ''}?`)) return
@@ -116,6 +159,12 @@
     onChanged()
   }
 </script>
+
+<!-- Soltar um arquivo em qualquer lugar anexa; sem isto o navegador sairia do painel para abri-lo. -->
+<svelte:window
+  ondragover={(e) => { if (hasFiles(e)) { e.preventDefault(); dragging = true } }}
+  ondragleave={(e) => { if (!e.relatedTarget) dragging = false }}
+  ondrop={(e) => { if (hasFiles(e)) { e.preventDefault(); dragging = false; void addFiles(e.dataTransfer?.files) } }} />
 
 <Modal title={id === null ? (kind === 'task' ? 'Nova tarefa' : kind === 'project' ? 'Novo projeto' : 'Nova área') : kind === 'task' ? 'Tarefa' : kind === 'project' ? 'Projeto' : 'Área'} {onClose} {dirty}>
   <form class="mform" onsubmit={save}>
@@ -202,6 +251,31 @@
     <label class="label" for="t-notes">Notas</label>
     <textarea id="t-notes" rows="3" bind:value={notes}></textarea>
 
+    <span class="label">Anexos</span>
+    <div class="files" class:dragging>
+      {#each task?.attachments ?? [] as a (a.id)}
+        <div class="filerow">
+          <a href={attachmentUrl(a)} target="_blank" rel="noopener" title={a.name}>{a.name}</a>
+          <span class="console">{fileSize(a.size)}</span>
+          <button type="button" class="ghost" aria-label={`Apagar anexo ${a.name}`} onclick={() => detach(a)}>✕</button>
+        </div>
+      {/each}
+      {#each pendingFiles as f, i}
+        <div class="filerow">
+          <span class="fname" title={f.name}>{f.name}</span>
+          <span class="console">vai ao salvar</span>
+          <button type="button" class="ghost" aria-label={`Apagar anexo ${f.name}`} disabled={saving} onclick={() => (pendingFiles = pendingFiles.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      {/each}
+      {#if fileError}<p class="error" role="alert">{fileError}</p>{/if}
+      {#if sending}<p class="console" role="status">enviando {sending}…</p>
+      {:else}
+        <label class="cmd accent">[anexar arquivo]<input class="vh" type="file" multiple aria-label="Anexar arquivo"
+          onchange={(e) => { const el = e.currentTarget; void addFiles(el.files).then(() => (el.value = '')) }} /></label>
+        <span class="muted small">{dragging ? 'solte para anexar' : 'ou arraste para cá · até 25 MB'}</span>
+      {/if}
+    </div>
+
     {#if !task?.parentId}
       <span class="label">{isProject ? 'Passos' : 'Subtarefas'}</span>
       <div class="subs-list">
@@ -222,7 +296,7 @@
       {#if id !== null}<button type="button" class="danger" onclick={remove}>Excluir</button>{/if}
       <span class="grow"></span>
       <button type="button" class="ghost" onclick={onClose}>Cancelar</button>
-      <button type="submit" class="primary">Salvar</button>
+      <button type="submit" class="primary" disabled={saving || sending !== null}>Salvar</button>
     </footer>
   </form>
 </Modal>

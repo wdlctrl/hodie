@@ -62,6 +62,9 @@ class Exporter(
     /** Capas dos livros; books.cover_file guarda só o nome do arquivo. */
     val coversDir: File get() = File(context.filesDir, "covers")
 
+    /** Anexos das tarefas; task_attachments.file guarda só o nome do arquivo. */
+    val attachmentsDir: File get() = File(context.filesDir, "attachments")
+
     /** [markExported] = false para cópias internas (ex.: antes de restaurar), que não contam como backup feito. */
     suspend fun writeZip(out: OutputStream, markExported: Boolean = true) {
         val sqlite = snapshotSqlite()
@@ -75,16 +78,25 @@ class Exporter(
                 sqlite.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
 
-                coversDir.listFiles().orEmpty().filter { it.isFile && isSafeCoverName(it.name) }.sortedBy { it.name }.forEach { f ->
-                    zip.putNextEntry(ZipEntry(COVERS_PREFIX + f.name))
-                    f.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                }
+                putFiles(zip, coversDir, COVERS_PREFIX)
+                putFiles(zip, attachmentsDir, ATTACHMENTS_PREFIX)
             }
         } finally {
             sqlite.delete()
         }
         if (markExported) db.settings().put(Setting(Setting.LAST_EXPORT_AT, System.currentTimeMillis().toString()))
+    }
+
+    private fun putFiles(zip: ZipOutputStream, dir: File, prefix: String) {
+        for (f in dir.listFiles().orEmpty().filter { it.isFile && isSafeName(it.name) }.sortedBy { it.name }) {
+            // Apagado enquanto o backup corria: fica de fora, sem derrubar o resto.
+            val input = try { f.inputStream() } catch (_: java.io.FileNotFoundException) { continue }
+            input.use {
+                zip.putNextEntry(ZipEntry(prefix + f.name))
+                it.copyTo(zip)
+                zip.closeEntry()
+            }
+        }
     }
 
     private fun snapshotSqlite(): File =
@@ -130,9 +142,10 @@ class Exporter(
 
     companion object {
         const val COVERS_PREFIX = "covers/"
+        const val ATTACHMENTS_PREFIX = "attachments/"
         private val SAFE_NAME = Regex("[A-Za-z0-9._-]{1,100}")
 
         /** Só nome simples: nada de "/" ou "..", para o zip não escrever fora da pasta. */
-        fun isSafeCoverName(name: String) = SAFE_NAME.matches(name) && name != "." && name != ".."
+        fun isSafeName(name: String) = SAFE_NAME.matches(name) && name != "." && name != ".."
     }
 }

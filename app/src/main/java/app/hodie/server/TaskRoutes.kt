@@ -25,6 +25,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
+import io.ktor.http.withCharset
+import io.ktor.server.http.content.LocalFileContent
 import io.ktor.server.request.receiveStream
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -39,6 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
 import java.io.File
+import app.hodie.data.tasks.AttachmentRepository
 
 /** O que os módulos expõem ao painel. Cresce a cada módulo (hábitos, livros…). */
 class PanelData(
@@ -61,6 +64,7 @@ class PanelData(
     val backup: app.hodie.export.AutoBackup? = null,
     val material: app.hodie.data.tasks.ProjectMaterial? = null,
     val lists: app.hodie.data.tasks.ListRepository? = null,
+    val attachments: AttachmentRepository? = null,
 )
 
 @Serializable data class AgendaCalendars(val permission: Boolean, val calendars: List<app.hodie.data.agenda.CalendarInfo>)
@@ -217,6 +221,29 @@ internal fun Route.dataRoutes(data: PanelData) {
         call.respond(tasks.lists())
     }
 
+    // ---- Anexos ---- (o corpo é o arquivo; o nome vai em ?name=)
+    post("/tasks/{id}/attachments") {
+        val files = data.attachments ?: throw NoSuchElementException()
+        val name = call.request.queryParameters["name"].orEmpty()
+        val added = call.receiveStream().use { files.add(call.id(), name, call.request.headers[HttpHeaders.ContentType], it) }
+        call.respond(HttpStatusCode.Created, added)
+    }
+    get("/attachments/{id}") {
+        val (a, file) = data.attachments?.open(call.id()) ?: throw NoSuchElementException()
+        // Abrir no navegador só o que não roda script: um .html ou .svg anexado teria acesso ao painel.
+        val inline = a.mime in INLINE
+        val name = java.net.URLEncoder.encode(a.name, "UTF-8").replace("+", "%20")
+        call.response.header(HttpHeaders.ContentDisposition, "${if (inline) "inline" else "attachment"}; filename*=UTF-8''$name")
+        call.response.header("X-Content-Type-Options", "nosniff")
+        call.response.header(HttpHeaders.CacheControl, "private, no-cache")
+        val type = if (!inline) ContentType.Application.OctetStream else ContentType.parse(a.mime).let { if (it.match(ContentType.Text.Plain)) it.withCharset(Charsets.UTF_8) else it }
+        call.respond(LocalFileContent(file, type))
+    }
+    delete("/attachments/{id}") {
+        if (data.attachments?.delete(call.id()) != true) throw NoSuchElementException()
+        call.respond(HttpStatusCode.NoContent)
+    }
+
     // ---- Listas ---- (criar, renomear e apagar a lista, e marcar ou apagar um item, são os de /tasks)
     post("/lists/{id}/items") {
         val lists = data.lists ?: throw NoSuchElementException()
@@ -364,6 +391,8 @@ internal fun Route.dataRoutes(data: PanelData) {
         call.respond(withContext(Dispatchers.IO) { data.openReads.import(bytes) })
     }
 }
+
+private val INLINE = setOf("image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/plain")
 
 private fun ApplicationCall.id(): Long =
     parameters["id"]?.toLongOrNull() ?: throw BadInput("id inválido")

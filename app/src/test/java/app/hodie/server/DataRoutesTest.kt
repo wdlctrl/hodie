@@ -55,7 +55,7 @@ class DataRoutesTest {
                     t.habits, LoopImporter(t.db, now = { t.now }), File("build/tmp/import"),
                     t.books, OpenReadsImporter(t.db, t.coversDir, now = { t.now }, zone = { t.zone }),
                     t.links, DeeprImporter(t.db, now = { t.now }, zone = { t.zone }), FaviconStore(File(t.coversDir, "favicons")),
-                    lists = t.lists, backup = backup,
+                    lists = t.lists, backup = backup, attachments = t.attachments,
                 ),
             )
         }
@@ -104,6 +104,31 @@ class DataRoutesTest {
 
     private fun obj(s: String): JsonObject = Json.parseToJsonElement(s).jsonObject
     private fun JsonObject.str(k: String) = this[k]!!.jsonPrimitive.content
+
+    @Test fun `anexo sobe, abre e sai pelo painel`() = test { cookie ->
+        val task = t.tasks.create(app.hodie.data.tasks.TaskInput("Boleto"))
+        suspend fun up(name: String, type: ContentType) = client.post("/api/tasks/${task.id}/attachments") {
+            header(HttpHeaders.Cookie, cookie); url.parameters.append("name", name); contentType(type); setBody("conteúdo".toByteArray())
+        }
+        val pdf = up("conta março.pdf", ContentType.Application.Pdf)
+        assertEquals(HttpStatusCode.Created, pdf.status)
+        val id = obj(pdf.bodyAsText()).str("id")
+        val got = client.get("/api/attachments/$id") { header(HttpHeaders.Cookie, cookie) }
+        assertEquals("conteúdo", got.readRawBytes().decodeToString())
+        assertEquals("application/pdf", got.headers[HttpHeaders.ContentType])
+        assertEquals("inline; filename*=UTF-8''conta%20mar%C3%A7o.pdf", got.headers[HttpHeaders.ContentDisposition])
+
+        // Página anexada nunca abre dentro do painel: só baixa.
+        val html = obj(up("x.html", ContentType.Text.Html).bodyAsText()).str("id")
+        val page = client.get("/api/attachments/$html") { header(HttpHeaders.Cookie, cookie) }
+        assertEquals("attachment; filename*=UTF-8''x.html", page.headers[HttpHeaders.ContentDisposition])
+        assertEquals("application/octet-stream", page.headers[HttpHeaders.ContentType])
+        assertEquals("nosniff", page.headers["X-Content-Type-Options"])
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/attachments/$id").status)
+        assertEquals(HttpStatusCode.NoContent, client.delete("/api/attachments/$id") { header(HttpHeaders.Cookie, cookie) }.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/attachments/$id") { header(HttpHeaders.Cookie, cookie) }.status)
+    }
 
     @Test fun dados_exigem_login() = test {
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/today").status)

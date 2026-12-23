@@ -285,6 +285,27 @@ Metas de contagem de um bloco de execução ("fechar cards", alvo 3).
 
 ---
 
+## Anexos (v10)
+
+### `task_attachments`
+| Coluna | Tipo | Notas |
+| :--- | :--- | :--- |
+| id | INTEGER PK | |
+| task_id | INTEGER | FK → tasks.id (`CASCADE`): tarefa, passo, projeto ou área. Etapa, lista e item de lista não têm |
+| name | TEXT | Nome original |
+| mime | TEXT | Tipo informado na origem ou tirado do nome |
+| size | INTEGER | Bytes, até 25 MB |
+| file | TEXT | Nome em `files/attachments/`: `task-<id>-<uuid>.<ext>` |
+| created_at | INTEGER | |
+
+- O export leva a pasta `attachments/` no `.zip`, e a restauração a troca pela do backup, como as capas.
+- A cascata apaga a linha; os arquivos que sobram são varridos em seguida e ao abrir o app.
+- Concluir uma tarefa que repete não copia os anexos para a próxima.
+- O banco cifrado (SQLCipher) não cobre estes arquivos: eles ficam na pasta privada do app, como as capas.
+- Painel: `POST /api/tasks/{id}/attachments?name=` (o corpo é o arquivo), `GET` e `DELETE /api/attachments/{id}`. Só imagem, PDF e texto puro abrem no navegador; o resto sai como download, para um `.html` ou `.svg` anexado não rodar dentro do painel.
+
+---
+
 ## Material do projeto (v8)
 
 ### `project_links`

@@ -29,10 +29,12 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 7, to = 8, spec = AppDatabase.V7toV8::class),
         // v9: listas (tasks.quantity, url).
         AutoMigration(from = 8, to = 9),
+        // v10: anexos (task_attachments).
+        AutoMigration(from = 9, to = 10),
     ],
     entities = [
         Capture::class,
-        Task::class, Tag::class, TaskTag::class,
+        Task::class, Tag::class, TaskTag::class, TaskAttachment::class,
         Habit::class, HabitCheck::class,
         Book::class, BookTag::class,
         Link::class, LinkTag::class,
@@ -56,6 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pairedBrowsers(): PairedBrowserDao
     abstract fun settings(): SettingDao
     abstract fun tasks(): TaskDao
+    abstract fun attachments(): AttachmentDao
     abstract fun tags(): TagDao
     abstract fun captures(): CaptureDao
     abstract fun habits(): HabitDao
@@ -65,7 +68,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun material(): MaterialDao
 
     companion object {
-        const val VERSION = 9
+        const val VERSION = 10
         const val FILE_NAME = "hodie.db"
 
         /** Tabelas que não entram no export JSON (segredos ou metadados internos). */

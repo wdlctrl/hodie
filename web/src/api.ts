@@ -68,7 +68,16 @@ export interface Task {
   domain: string | null
   /** Numa lista, os itens já usados que estão fora dela (sugestões). */
   history: Task[]
+  attachments: Attachment[]
 }
+
+/** Arquivo anexado; [size] em bytes. */
+export interface Attachment { id: number; name: string; mime: string; size: number }
+
+/** O mesmo limite do app (AttachmentRepository.MAX_BYTES). */
+export const MAX_ATTACHMENT = 25_000_000
+
+export const attachmentUrl = (a: Attachment) => `/api/attachments/${a.id}`
 
 export type ProjectKind = 'project' | 'area'
 
@@ -482,6 +491,11 @@ export const api = {
     send<{ task: Task; next: Task | null }>('POST', `/api/tasks/${id}/done`, { done }),
   setLater: (id: number, later: boolean) => send<Task>('POST', `/api/tasks/${id}/later`, { later }),
   deleteTask: (id: number) => send<void>('DELETE', `/api/tasks/${id}`),
+  attach: (id: number, file: File) =>
+    fetch(`/api/tasks/${id}/attachments?name=${encodeURIComponent(file.name)}`, {
+      method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file,
+    }).then((r) => json<Attachment>(r)),
+  detach: (attachmentId: number) => send<void>('DELETE', `/api/attachments/${attachmentId}`),
   moveTask: (id: number, delta: number) => send<TaskLists>('POST', `/api/tasks/${id}/move`, { delta }),
   addToList: (id: number, text: string) => send<Task>('POST', `/api/lists/${id}/items`, { text }),
   clearBought: (id: number) => send<Task>('POST', `/api/lists/${id}/clear`),

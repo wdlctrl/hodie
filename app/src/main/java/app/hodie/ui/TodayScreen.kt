@@ -309,7 +309,7 @@ fun TaskRow(
                 val base = if (doneMeta && t.completedAt != null) Format.doneMeta(t.completedAt, today) else Format.taskMeta(t, today)
                 val meta = listOfNotNull(t.project?.takeIf { showProject }?.let { "› $it" }, base.ifEmpty { null }).joinToString(" · ")
                 val tags = if (showTags) t.tags else emptyList()
-                val icons = !done && (t.recurrence != null || t.remind)
+                val icons = t.attachments.isNotEmpty() || (!done && (t.recurrence != null || t.remind))
                 if (meta.isNotEmpty() || tags.isNotEmpty() || icons) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         val metaColor = if (t.overdue && !done) Pal.late else Pal.muted
@@ -321,6 +321,9 @@ fun TaskRow(
                         }
                         if (!done && t.remind) {
                             Box(Modifier.semantics { contentDescription = "com aviso" }) { BellIcon(metaColor) }
+                        }
+                        if (t.attachments.isNotEmpty()) {
+                            Box(Modifier.semantics { contentDescription = "com anexo" }) { ClipIcon(metaColor) }
                         }
                         for (tag in tags) Text("#${tag.name}", fontSize = 12.sp, color = Pal.muted)
                     }

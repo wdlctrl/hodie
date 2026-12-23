@@ -88,7 +88,7 @@ class WebServer(private val app: HodieApp, val port: Int = HTTPS_PORT, val httpP
                         File(app.cacheDir, "import"),
                         app.books, OpenReadsImporter(app.db, app.exporter.coversDir),
                         app.links, DeeprImporter(app.db, onAdded = app::enrichLinks), app.favicons, app.ui, app.agenda, app.blocks, app.plan, app.backup,
-                        app.material, app.lists,
+                        app.material, app.lists, app.attachments,
                     ),
                     secureCookie = true,
                 )

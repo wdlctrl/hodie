@@ -76,7 +76,7 @@
       {#if auto}<small>{auto.lastExportAt ? `último ${backupWhen(auto.lastExportAt)}` : 'nenhum export ainda'}</small>{/if}</span>
     <a class="cmd accent" href={api.exportUrl} download onclick={() => setTimeout(() => api.backup().then((b) => (auto = b)).catch(() => {}), 3000)}>[exportar]</a>
   </div>
-  <p class="muted small">json, sqlite e capas num .zip{auto?.encrypted ? ', cifrado com a chave de recuperação (.zip.age)' : ''}.</p>
+  <p class="muted small">json, sqlite, capas e anexos num .zip{auto?.encrypted ? ', cifrado com a chave de recuperação (.zip.age)' : ''}.</p>
 </section>
 
 <section>

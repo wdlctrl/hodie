@@ -57,6 +57,8 @@ class HodieApp : Application() {
     lateinit var backup: app.hodie.export.AutoBackup
         private set
 
+    lateinit var attachments: app.hodie.data.tasks.AttachmentRepository
+        private set
     lateinit var ui: app.hodie.data.settings.UiSettings
         private set
     lateinit var agenda: app.hodie.data.agenda.AgendaRepository
@@ -100,7 +102,11 @@ class HodieApp : Application() {
             write = { exporter.writeBackup(it, markExported = false) },
             encrypted = { exporter.publicKey != null },
         )
-        tasks = TaskRepository(db, onChanged = { appScope.launch { reminders.check() } })
+        attachments = app.hodie.data.tasks.AttachmentRepository(db, exporter.attachmentsDir, File(cacheDir, "attachments"))
+        tasks = TaskRepository(
+            db, onChanged = { appScope.launch { reminders.check() } },
+            onDeleted = { appScope.launch { attachments.sweep() } },
+        )
         blocks = app.hodie.data.blocks.BlockRepository(db, agenda, tasks)
         plan = app.hodie.data.blocks.PlanRepository(db, blocks, tasks, today = { agenda.today() })
         reminders.planAlarm = { runCatching { blocks.planAlarm() }.getOrNull() }
@@ -113,6 +119,7 @@ class HodieApp : Application() {
         lists = app.hodie.data.tasks.ListRepository(db, onUrlAdded = ::enrichLinks)
         inbox = InboxService(db, tasks, lists, onLinkAdded = ::enrichLinks)
         appScope.launch { reminders.check() }
+        appScope.launch { attachments.sweep() }
         app.hodie.widgets.Widgets.start(this)
         runBackup()
         enrichLinks()

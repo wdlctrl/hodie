@@ -125,6 +125,12 @@ footer { display: flex; gap: 20px; align-items: center; justify-content: space-b
 .switch input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
 .switch small { display: block; color: var(--muted); font-size: 12px; }
 .mini { height: 34px; padding: 4px 10px !important; font-size: 13px; width: auto !important; }
+.files { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.files.dragging { outline: 1px dashed var(--accent); outline-offset: 6px; }
+.files .error { width: 100%; white-space: pre-line; margin: 6px 0; }
+.filerow { display: flex; align-items: center; gap: 10px; width: 100%; border-bottom: 1px solid var(--line); }
+.filerow a, .filerow .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.filerow .console { color: var(--faint); white-space: nowrap; }
 .subs-list { display: flex; flex-direction: column; gap: 4px; }
 .editor footer { display: flex; gap: 8px; align-items: center; background: none; border: 0; padding: 8px 0 0; }
 

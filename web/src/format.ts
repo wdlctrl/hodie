@@ -198,3 +198,7 @@ export function daysWithoutCopy(b: { lastAutoAt: number | null; lastExportAt: nu
   const last = Math.max(b.lastAutoAt ?? 0, b.lastExportAt ?? 0)
   return last ? Math.floor((now - last) / 86_400_000) : null
 }
+
+/** "812 B", "34 KB", "1,2 MB". */
+export const fileSize = (bytes: number) =>
+  bytes < 1_000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1_000)} KB` : `${(bytes / 1_000_000).toFixed(1).replace('.', ',')} MB`
