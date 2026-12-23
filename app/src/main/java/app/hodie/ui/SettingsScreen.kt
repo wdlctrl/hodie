@@ -37,8 +37,8 @@ import kotlinx.coroutines.launch
 
 /** As categorias de Ajustes, na ordem da fila. */
 enum class SettingsPage(val title: String) {
-    Accent("aparência"), Calendars("calendários"), Blocks("blocos"), Habits("hábitos"),
-    Backup("backup"), Security("segurança"), Panel("painel"),
+    Panel("painel"), Accent("aparência"), Calendars("calendários"), Blocks("blocos"), Habits("hábitos"),
+    Backup("backup"), Security("segurança"),
 }
 
 private val PAGES = SettingsPage.entries.map { it.title to it }

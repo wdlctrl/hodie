@@ -220,15 +220,15 @@ class ScreensTest {
     @Test fun categorias_dos_ajustes_em_fila() {
         io { app.habits.create(HabitInput("Leitura")) }
         tap("[ajustes]")
-        see("COR DE DESTAQUE")
+        see("[ligar]"); see("[salvar certificado]") // abre no painel
         val tab = { name: String -> hasText(name) and hasClickAction() and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
         tap(tab("hábitos"))
         tap("Leitura")
         see("[oculto]")
         tap(tab("blocos"))
         see(hasText("sem acesso ao calendário", substring = true))
-        tap(tab("painel"))
-        see("[ligar]"); see("[salvar certificado]")
+        tap(tab("aparência"))
+        see("COR DE DESTAQUE")
         tap("[← voltar]") // trocar de categoria não empilha: volta direto
         see("[ajustes]")
     }

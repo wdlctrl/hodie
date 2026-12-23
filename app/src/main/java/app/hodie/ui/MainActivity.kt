@@ -100,7 +100,7 @@ sealed interface Screen {
     data class BookForm(val id: Long? = null) : Screen
     data object Links : Screen
     data class LinkDetail(val id: Long? = null) : Screen
-    data class Settings(val page: SettingsPage = SettingsPage.Accent) : Screen
+    data class Settings(val page: SettingsPage = SettingsPage.Panel) : Screen
     data object Plan : Screen
 }
 
