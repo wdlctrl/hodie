@@ -118,20 +118,49 @@ test('planejar só com o teclado', async ({ phone, open }) => {
 test('backup: copia agora e restaura um arquivo cifrado', async ({ phone, open }) => {
   const page = await open()
   await page.getByRole('button', { name: '[backup]', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Backup e importação' })
+  const dialog = page.locator('main')
   await expect(dialog.getByText('3 de 7 guardadas')).toBeVisible()
-  await expect(dialog.getByText('Última: hoje 03:30.')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Fazer agora' }).click()
+  await expect(dialog.getByText('última hoje 03:30')).toBeVisible()
+  await dialog.getByRole('button', { name: '[fazer agora]' }).click()
   await expect(dialog.getByText('4 de 7 guardadas')).toBeVisible()
 
-  const pick = () => dialog.getByLabel('Escolher backup…').setInputFiles({ name: 'b.zip.age', mimeType: 'application/zip', buffer: Buffer.from('x') })
+  const pick = () => dialog.getByLabel('[escolher backup…]').setInputFiles({ name: 'b.zip.age', mimeType: 'application/zip', buffer: Buffer.from('x') })
   phone.fail.set('POST /api/restore', { status: 400, error: 'O arquivo não é um .zip.' })
   await pick()
   await expect(dialog.getByRole('alert')).toHaveText('O arquivo não é um .zip.')
   phone.fail.clear()
   await pick()
-  await expect(dialog.getByText('Digite a chave de recuperação no celular')).toBeVisible()
+  await expect(dialog.getByText('digite a chave de recuperação no celular')).toBeVisible()
   phone.restore = { status: 'done' }
   await page.clock.runFor(2_000)
-  await expect(dialog.getByText('Backup restaurado.')).toBeVisible()
+  await expect(dialog.getByText('backup restaurado.')).toBeVisible()
+})
+
+test('ajustes: as categorias na fila dos módulos, e esc volta', async ({ phone, open }) => {
+  const page = await open()
+  await expect(page.getByText('celular: conectado')).toBeVisible()
+  await page.keyboard.press(',')
+  const dialog = page.locator('main')
+  const nav = page.getByRole('navigation', { name: 'Ajustes' })
+  await expect(dialog.getByRole('radio', { name: 'laranja' })).toBeChecked()
+
+  const go = (name: string) => nav.getByRole('button', { name }).click()
+  await go('calendários')
+  await dialog.getByRole('switch', { name: /Feriados/ }).click()
+  await expect(dialog.getByRole('switch', { name: /Feriados/ })).not.toBeChecked()
+  expect(phone.calendars[1].hidden).toBe(true)
+
+  await go('blocos')
+  await dialog.getByRole('button', { name: /faculdade/ }).click()
+  await expect(dialog.getByText('sem escolha, vale a #estudos')).toBeVisible()
+
+  await go('importar')
+  await dialog.getByLabel('Importar do Deepr').setInputFiles({ name: 'deepr.csv', mimeType: 'text/csv', buffer: Buffer.from('x') })
+  await go('backup')
+  await go('importar') // trocar de página não perde o resultado
+  await expect(dialog.getByText('5 novos, 2 atualizados (1 linhas sem link).')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(nav).toBeHidden()
+  await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible()
 })

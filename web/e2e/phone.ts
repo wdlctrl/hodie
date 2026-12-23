@@ -1,5 +1,5 @@
 import { test as base, expect, type Page, type Route } from '@playwright/test'
-import type { BackupStatus, Habit, PlanDay, Task, TaskInput, TaskLists } from '../src/api.ts'
+import type { BackupStatus, CalendarInfo, Habit, PlanDay, Task, TaskInput, TaskLists } from '../src/api.ts'
 
 export const TODAY = '2026-12-22'
 const YESTERDAY = '2026-12-21'
@@ -17,6 +17,10 @@ export class Phone {
   tasks: Task[] = []
   habits: Habit[] = []
   backup: BackupStatus = { folder: 'Backups/hodie', lastAutoAt: Date.parse('2026-12-22T03:30:00-03:00'), lastExportAt: null, error: null, copies: 3, keep: 7, encrypted: true }
+  calendars: CalendarInfo[] = [
+    { id: 1, name: 'Pessoal', account: 'eu@exemplo.com', color: '#4285F4', hidden: false },
+    { id: 2, name: 'Feriados', account: 'eu@exemplo.com', color: '#0B8043', hidden: false },
+  ]
   restore: { status: string; error?: string } = { status: 'pending' }
   plannedAt: number | null = null
   /** Tarefa → início do bloco ('' = hoje sem bloco). */
@@ -102,6 +106,15 @@ export class Phone {
       case 'GET /api/links': return { unread: [], archived: [], week: [] }
       case 'GET /api/agenda': return { date: TODAY, permission: true, allDay: [], events: [] }
       case 'GET /api/blocks': return { date: TODAY, permission: true, configured: false, allDay: [], blocks: [], looseTaskIds: [], plannedAt: this.plannedAt }
+      case 'GET /api/agenda/calendars': return { permission: true, calendars: this.calendars }
+      case 'PUT /api/agenda/calendars':
+        this.calendars = this.calendars.map((c) => ({ ...c, hidden: body.hidden.includes(c.id) }))
+        return { permission: true, calendars: this.calendars }
+      case 'GET /api/blocks/rules': return { permission: true, rules: [
+        { key: 'faculdade', name: 'Faculdade', kind: 'study', tag: null, goals: [], seen: 8 },
+        { key: 'almoco', name: 'Almoço', kind: 'routine', tag: null, goals: [], seen: 20 },
+      ] }
+      case 'POST /api/import/deepr': return { created: 5, updated: 2, skipped: 1 }
       case 'GET /api/backup': return this.backup
       case 'POST /api/backup/run': this.backup = { ...this.backup, copies: 4 }; return this.backup
       case 'POST /api/restore': return { id: 'r1', summary: null, encrypted: true }

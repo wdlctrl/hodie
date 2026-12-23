@@ -1,6 +1,5 @@
 package app.hodie.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -290,25 +289,9 @@ private fun GoalRow(g: BlockGoalDay, onBump: (Int) -> Unit) {
 
 // ---------- Ajustes › blocos ----------
 
-/** Ajustes: entrada para a tela de blocos. */
+/** Ajustes › blocos: o que cada evento da agenda é. */
 @Composable
-fun BlockSettingsEntry(nav: Nav) {
-    Column(Modifier.padding(top = 36.dp)) {
-        SectionTitle("agenda · blocos")
-        Hairline(Modifier.padding(top = 6.dp))
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClickLabel = "Abrir blocos") { nav.push(Screen.BlockSettings) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("como cada evento vira bloco", fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text("[abrir]", style = mono(11, Pal.muted))
-        }
-    }
-}
-
-@Composable
-fun BlockSettingsScreen(app: HodieApp, nav: Nav) {
-    BackHandler { nav.back() }
+fun BlockSettingsSection(app: HodieApp) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf<BlockSettings?>(null) }
     var tags by remember { mutableStateOf<List<TagView>>(emptyList()) }
@@ -328,15 +311,6 @@ fun BlockSettingsScreen(app: HodieApp, nav: Nav) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 32.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ConsoleButton("[← ajustes]", onClickLabel = "Voltar") { nav.back() }
-                Box(Modifier.weight(1f))
-                Text("AGENDA › BLOCOS", style = mono(11))
-            }
-            Text(
-                "blocos", fontWeight = FontWeight.ExtraLight, fontSize = 53.sp, letterSpacing = (-2.1).sp, lineHeight = 60.sp,
-                color = Pal.white, modifier = Modifier.semantics { heading() },
-            )
             Text(
                 "cada evento da agenda vira um bloco pelo nome. o que não estiver marcado fica como rotina, só na linha do dia.",
                 fontSize = 14.sp, color = Pal.muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp),
@@ -346,7 +320,7 @@ fun BlockSettingsScreen(app: HodieApp, nav: Nav) {
         val s = settings
         if (s == null) return@LazyColumn
         if (!s.permission) {
-            item { Text("sem acesso ao calendário. permita na hoje, em [permitir].", fontSize = 14.sp, color = Pal.muted, modifier = Modifier.padding(top = 20.dp)) }
+            item { Text("sem acesso ao calendário. permita em calendários, aqui em ajustes.", fontSize = 14.sp, color = Pal.muted, modifier = Modifier.padding(top = 20.dp)) }
             return@LazyColumn
         }
         if (s.rules.isEmpty()) {
@@ -414,7 +388,7 @@ private fun RuleEditor(r: BlockRuleView, tags: List<TagView>, onSave: (RuleInput
             when (r.kind) {
                 BlockRule.KIND_WORK -> "mostra as tarefas do contexto e as metas de contagem."
                 BlockRule.KIND_STUDY -> "mostra o que você está lendo e o próximo passo dos projetos e áreas do contexto."
-                BlockRule.KIND_PLAN -> "a hora de planejar o dia (o modo planejar vem na próxima etapa)."
+                BlockRule.KIND_PLAN -> "a hora de planejar o dia: avisa no início e abre o planejar."
                 else -> "só aparece na linha do dia, em cinza."
             },
             fontSize = 12.sp, color = Pal.muted,

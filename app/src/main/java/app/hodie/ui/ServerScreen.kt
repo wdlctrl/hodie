@@ -1,24 +1,21 @@
 package app.hodie.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,8 +27,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hodie.HodieApp
 import app.hodie.server.Network
@@ -40,91 +40,68 @@ import app.hodie.server.ServerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 
+/** Ajustes › painel: liga e desliga, o endereço, o certificado e os navegadores pareados. */
 @Composable
-fun ServerScreen(app: HodieApp, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+fun PanelSection(app: HodieApp) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val state by ServerService.state.collectAsStateWithLifecycle()
     val browsers by app.db.pairedBrowsers().observeActive().collectAsStateWithLifecycle(emptyList())
-    val running = state is ServerService.State.Running
+    val s = state
+    val running = s is ServerService.State.Running
 
-    Column(
-        Modifier.padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Voltar") }
-            Text("Painel e backup", style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.padding(top = 20.dp)) {
+        Hairline()
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(if (running) Pal.accent else Pal.box))
+            Text(if (running) "ligado" else "desligado", fontSize = 16.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            if (running) ConsoleButton("[desligar]", onClickLabel = "Desligar o painel") { ServerService.stop(context) }
+            else ConsoleButton("[ligar]", Pal.accentLight, onClickLabel = "Ligar o painel") { ServerService.start(context) }
         }
-
-        LazyColumn(Modifier.weight(1f)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Painel web", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                Switch(
-                                    checked = running,
-                                    onCheckedChange = { on -> if (on) ServerService.start(context) else ServerService.stop(context) },
-                                )
-                            }
-                            when (val s = state) {
-                                is ServerService.State.Running -> {
-                                    val ip = Network.localIpv4()
-                                    SelectionContainer {
-                                        Text(
-                                            if (ip != null) "https://$ip:${s.port}" else "Sem Wi-Fi: conecte o celular à rede",
-                                            fontFamily = FontFamily.Monospace,
-                                            style = MaterialTheme.typography.titleLarge,
-                                        )
-                                    }
-                                    Text(
-                                        "Abra esse endereço no navegador do PC. Sem o certificado abaixo instalado, ele avisa que a conexão não é particular: " +
-                                            "confira se a impressão digital (SHA-256) é esta e aceite.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    app.panelTls.fingerprintOrNull()?.let { CertFingerprint(it) }
-                                }
-                                is ServerService.State.Failed -> Text("Falhou: ${s.message}", color = MaterialTheme.colorScheme.error)
-                                ServerService.State.Stopped -> Text("Desligado", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                    AuthorityCard(app)
-                    Text("Navegadores pareados", style = MaterialTheme.typography.titleMedium)
-                    if (browsers.isEmpty()) {
-                        Text("Nenhum ainda.", style = MaterialTheme.typography.bodySmall)
+        Hairline()
+        when (s) {
+            is ServerService.State.Running -> {
+                val ip = Network.localIpv4()
+                if (ip == null) Note("sem wi-fi: conecte o celular à rede.")
+                else {
+                    Note("abra no navegador do pc, na mesma rede:")
+                    SelectionContainer {
+                        Text("https://$ip:${s.port}", style = mono(18, Pal.accentLight), modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }
-            items(browsers, key = { it.id }) { b ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(b.name)
-                        Text(
-                            "visto por último: " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                .format(Date(b.lastSeenAt)),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    TextButton(onClick = {
-                        scope.launch { app.db.pairedBrowsers().revoke(b.id, System.currentTimeMillis()) }
-                    }) { Text("Revogar") }
+            is ServerService.State.Failed -> Note("não ligou: ${s.message}", Pal.danger)
+            ServerService.State.Stopped -> Note("liga só quando você pede, e só na rede local.")
+        }
+    }
+    AuthoritySection(app, running)
+    Column(Modifier.padding(top = 36.dp)) {
+        SectionTitle("navegadores pareados")
+        Hairline(Modifier.padding(top = 6.dp))
+        if (browsers.isEmpty()) Note("nenhum ainda.")
+        for (b in browsers) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(b.name, fontSize = 15.sp)
+                    Text("visto ${backupWhen(b.lastSeenAt)}", style = mono(11), modifier = Modifier.padding(top = 2.dp))
                 }
-                HorizontalDivider()
+                ConsoleButton("[revogar]", onClickLabel = "Revogar ${b.name}") {
+                    scope.launch { app.db.pairedBrowsers().revoke(b.id, System.currentTimeMillis()) }
+                }
             }
+            Hairline()
         }
     }
 }
 
+@Composable
+private fun Note(text: String, color: Color = Pal.muted) =
+    Text(text, fontSize = 13.sp, color = color, modifier = Modifier.padding(top = 10.dp))
+
 /** Salva a autoridade do painel, para instalar no PC e o navegador parar de avisar. */
 @Composable
-private fun AuthorityCard(app: HodieApp) {
+private fun AuthoritySection(app: HodieApp, running: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var saved by remember { mutableStateOf<String?>(null) }
@@ -144,20 +121,19 @@ private fun AuthorityCard(app: HodieApp) {
             }.onSuccess { saved = it }.onFailure { error = it.message ?: "erro ao salvar" }
         }
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Certificado para o PC", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Instale uma vez em cada PC, como autoridade certificadora, e o navegador para de avisar. " +
-                    "Só vale para endereços de rede local.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            TextButton(onClick = { save.launch("hodie-painel.crt") }) { Text("Salvar certificado") }
-            saved?.let {
-                Text("Salvo. Ao instalar, confira a impressão digital (SHA-256):", style = MaterialTheme.typography.bodySmall)
-                CertFingerprint(it)
-            }
-            error?.let { Text("Falhou: $it", color = MaterialTheme.colorScheme.error) }
+    Column(Modifier.padding(top = 36.dp)) {
+        SectionTitle("certificado para o pc")
+        Hairline(Modifier.padding(top = 6.dp))
+        Note("instale uma vez em cada pc, como autoridade certificadora, e o navegador para de avisar que a conexão não é particular. só vale para endereços de rede local.")
+        ConsoleButton("[salvar certificado]", Pal.accentLight) { save.launch("hodie-painel.crt") }
+        saved?.let {
+            Note("salvo. ao instalar, confira a impressão digital (sha-256):")
+            CertFingerprint(it)
+        }
+        error?.let { Note("falhou: $it", Pal.danger) }
+        if (running) app.panelTls.fingerprintOrNull()?.let {
+            Note("sem instalar, confira no aviso do navegador se a impressão digital do painel é esta e aceite:")
+            CertFingerprint(it)
         }
     }
 }
@@ -168,8 +144,7 @@ internal fun CertFingerprint(fp: String) {
     SelectionContainer {
         Text(
             fp.split(':').chunked(8).joinToString("\n") { it.joinToString(":") },
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.bodySmall,
+            style = mono(12, Pal.soft), modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

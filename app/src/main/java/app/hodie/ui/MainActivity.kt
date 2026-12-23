@@ -93,7 +93,6 @@ sealed interface Screen {
     data class TaskForm(val id: Long? = null, val parentId: Long? = null, val kind: String? = null) : Screen
     data class Project(val id: Long) : Screen
     data class ShoppingList(val id: Long) : Screen
-    data object Server : Screen
     data object Habits : Screen
     data class HabitDetail(val id: Long) : Screen
     data class HabitForm(val id: Long? = null) : Screen
@@ -101,8 +100,7 @@ sealed interface Screen {
     data class BookForm(val id: Long? = null) : Screen
     data object Links : Screen
     data class LinkDetail(val id: Long? = null) : Screen
-    data object Settings : Screen
-    data object BlockSettings : Screen
+    data class Settings(val page: SettingsPage = SettingsPage.Accent) : Screen
     data object Plan : Screen
 }
 
@@ -115,13 +113,15 @@ private val MODULES = listOf(
     "hábitos" to Screen.Habits,
 )
 
-/** Navegação simples por pilha: o panorama troca a base; formulários, Ajustes e Painel empilham por cima. */
+/** Navegação simples por pilha: o panorama troca a base; formulários e Ajustes empilham por cima. */
 class Nav {
     val stack = mutableStateListOf<Screen>(Screen.Today)
     val current get() = stack.last()
     val root get() = stack.first()
     fun tab(s: Screen) { stack.clear(); stack.add(s) }
     fun push(s: Screen) { stack.add(s) }
+    /** Troca a tela de cima, sem empilhar (categorias de Ajustes). */
+    fun swap(s: Screen) { stack[stack.lastIndex] = s }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
 }
 
@@ -141,7 +141,6 @@ fun AppRoot(app: HodieApp) {
                 is Screen.TaskForm -> TaskFormScreen(app, current, onDone = nav::back)
                 is Screen.Project -> ProjectScreen(app, current.id, nav)
                 is Screen.ShoppingList -> ShoppingListScreen(app, current.id, nav)
-                Screen.Server -> ServerScreen(app, onBack = nav::back)
                 Screen.Habits -> HabitsScreen(app, nav)
                 is Screen.HabitDetail -> HabitDetailScreen(app, current.id, nav)
                 is Screen.HabitForm -> HabitFormScreen(app, current, onDone = nav::back)
@@ -149,8 +148,7 @@ fun AppRoot(app: HodieApp) {
                 is Screen.BookForm -> BookFormScreen(app, current, onDone = nav::back)
                 Screen.Links -> LinksScreen(app, nav)
                 is Screen.LinkDetail -> LinkDetailScreen(app, current, onDone = nav::back)
-                Screen.Settings -> SettingsScreen(app, nav)
-                Screen.BlockSettings -> BlockSettingsScreen(app, nav)
+                is Screen.Settings -> SettingsScreen(app, current.page, nav)
                 Screen.Plan -> PlanScreen(app, nav)
             }
         }
@@ -199,37 +197,43 @@ private fun Panorama(nav: Nav) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).heightIn(min = 44.dp).clickable(onClickLabel = "Abrir o painel") { nav.push(Screen.Server) },
+                Modifier.weight(1f).heightIn(min = 44.dp).clickable(onClickLabel = "Abrir o painel") { nav.push(Screen.Settings(SettingsPage.Panel)) },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(if (on) Pal.accent else Pal.box))
                 Text(if (on) "PAINEL: LIGADO" else "PAINEL: DESLIGADO", style = mono(11))
             }
-            ConsoleButton("[ajustes]", onClickLabel = "Abrir ajustes") { nav.push(Screen.Settings) }
+            ConsoleButton("[ajustes]", onClickLabel = "Abrir ajustes") { nav.push(Screen.Settings()) }
         }
-        val i = MODULES.indexOfFirst { it.second == nav.root }.coerceAtLeast(0)
-        val order = MODULES.drop(i) + MODULES.take(i)
-        key(nav.root) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                for ((k, entry) in order.withIndex()) {
-                    val (label, screen) = entry
-                    val current = k == 0
-                    Text(
-                        label,
-                        fontWeight = FontWeight.ExtraLight,
-                        fontSize = if (current) 53.sp else 30.sp,
-                        letterSpacing = if (current) (-2.1).sp else (-0.9).sp,
-                        lineHeight = if (current) 60.sp else 36.sp,
-                        color = if (current) Pal.white else Pal.box,
-                        modifier = Modifier.alignByBaseline()
-                            .clickable(role = Role.Tab) { if (!current) nav.tab(screen) }
-                            .semantics { selected = current; if (current) heading() },
-                    )
-                }
+        PanoramaRow(MODULES, nav.root) { nav.tab(it) }
+    }
+}
+
+/** Nomes em fila que desliza para o lado: o atual grande e primeiro, os outros em cinza. Módulos e Ajustes. */
+@Composable
+internal fun <T : Any> PanoramaRow(entries: List<Pair<String, T>>, selected: T, onPick: (T) -> Unit) {
+    val i = entries.indexOfFirst { it.second == selected }.coerceAtLeast(0)
+    val order = entries.drop(i) + entries.take(i)
+    key(selected) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            for ((k, entry) in order.withIndex()) {
+                val (label, value) = entry
+                val current = k == 0
+                Text(
+                    label,
+                    fontWeight = FontWeight.ExtraLight,
+                    fontSize = if (current) 53.sp else 30.sp,
+                    letterSpacing = if (current) (-2.1).sp else (-0.9).sp,
+                    lineHeight = if (current) 60.sp else 36.sp,
+                    color = if (current) Pal.white else Pal.box,
+                    modifier = Modifier.alignByBaseline()
+                        .clickable(role = Role.Tab) { if (!current) onPick(value) }
+                        .semantics { this.selected = current; if (current) heading() },
+                )
             }
         }
     }

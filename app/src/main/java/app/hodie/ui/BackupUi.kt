@@ -74,8 +74,8 @@ fun BackupSection(app: HodieApp) {
         }
     }
 
-    Column(Modifier.padding(top = 36.dp)) {
-        SectionTitle("backup · cópia automática")
+    Column(Modifier.padding(top = 28.dp)) {
+        SectionTitle("cópia automática")
         Hairline(Modifier.padding(top = 6.dp))
         val s = status ?: return@Column
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,7 +87,7 @@ fun BackupSection(app: HodieApp) {
                         s.copies?.let { "$it de ${s.keep} guardadas" },
                     ).joinToString("  ·  ")
                     Text(line, style = mono(11, Pal.faint))
-                    Text(if (s.encrypted) "cifrado (.zip.age)" else "sem cifra: gere a chave de recuperação acima", style = mono(11, if (s.encrypted) Pal.faint else Pal.danger))
+                    Text(if (s.encrypted) "cifrado (.zip.age)" else "sem cifra: gere a chave em ajustes › segurança", style = mono(11, if (s.encrypted) Pal.faint else Pal.danger))
                 }
             }
             ConsoleButton(if (s.folder == null) "[escolher pasta]" else "[trocar]", Pal.accentLight) { pick.launch(null) }
@@ -120,7 +120,7 @@ fun BackupSection(app: HodieApp) {
  * A secreta aparece uma vez; só a pública fica guardada, depois de confirmar que a secreta foi guardada.
  */
 @Composable
-fun RecoveryKeySection(app: HodieApp, onChanged: () -> Unit = {}) {
+fun RecoveryKeySection(app: HodieApp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf(app.exporter.publicKey) }
@@ -132,11 +132,10 @@ fun RecoveryKeySection(app: HodieApp, onChanged: () -> Unit = {}) {
         app.exporter.setKey(key)
         current = key
         draft = null; check = ""; confirmOff = false
-        onChanged()
     }
 
-    Column(Modifier.padding(top = 36.dp)) {
-        SectionTitle("segurança · chave de recuperação")
+    Column(Modifier.padding(top = 28.dp)) {
+        SectionTitle("chave de recuperação")
         Hairline(Modifier.padding(top = 6.dp))
         val d = draft
         when {
@@ -208,7 +207,7 @@ fun DatabaseCipherSection(app: HodieApp) {
     val on = sec.encrypted
 
     Column(Modifier.padding(top = 36.dp)) {
-        SectionTitle("segurança · banco cifrado")
+        SectionTitle("banco cifrado")
         Hairline(Modifier.padding(top = 6.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

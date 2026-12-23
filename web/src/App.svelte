@@ -1,8 +1,7 @@
 <script lang="ts">
   import { api, applyAccent, Unauthorized, type AgendaDay, type BlocksDay, type UiPrefs, type Book, type BookShelf, type Habit, type LinkBoard, type LinkItem, type HabitBoard, type Status, type Tag, type Task, type TaskLists } from './api'
   import { daysWithoutCopy, longDate, todayIso } from './format'
-  import Settings from './lib/Settings.svelte'
-  import Backup from './lib/Backup.svelte'
+  import Settings, { type SettingsPage } from './lib/Settings.svelte'
   import BookDrawer from './lib/BookDrawer.svelte'
   import LinkDrawer from './lib/LinkDrawer.svelte'
   import Links from './views/Links.svelte'
@@ -68,7 +67,8 @@
   let planKey = $state(0)
   let lostConnection = $state(false)
   let prefs = $state<UiPrefs>({ accent: 'orange' })
-  let settingsOpen = $state(false)
+  /** Categoria aberta de Ajustes, no lugar dos módulos; null = fechado. */
+  let settings = $state<SettingsPage | null>(null)
   /** Dias sem cópia fora do celular; null = em dia (ou ainda não sabe). */
   let copyLate = $state<{ days: number | null } | null>(null)
   function checkBackup() {
@@ -113,22 +113,24 @@
   let linkOpen = $state<{ id: number | null } | null>(null)
   // Um painel lateral por vez.
   const closeAll = () => { editing = null; habitOpen = null; bookOpen = null; linkOpen = null }
+  const openSettings = (p: SettingsPage) => { closeAll(); settings = p }
+  const closeSettings = () => { settings = null; checkBackup() }
   const openTask = (id: number | null, kind: 'task' | 'project' = 'task') => { closeAll(); editing = { id, kind } }
   const openProject = (id: number) => { closeAll(); taskProject = id; page = 'tasks' }
   const openHabit = (id: number | null) => { closeAll(); habitOpen = { id } }
   const openBook = (id: number | null) => { closeAll(); bookOpen = { id } }
   const openLink = (id: number | null) => { closeAll(); linkOpen = { id } }
-  let backupOpen = $state(false)
   let inboxInput = $state<HTMLInputElement>()
   const today = $derived(lists?.date ?? todayIso())
 
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement
     if (e.ctrlKey || e.metaKey || e.altKey || el.closest('input, textarea, select, [contenteditable]')) return
-    if (editing || habitOpen || bookOpen || linkOpen || backupOpen || settingsOpen || view.kind !== 'ready') return
+    if (editing || habitOpen || bookOpen || linkOpen || settings || view.kind !== 'ready') return
     // O planejar tem as próprias teclas (h, a, l, números).
     if (page === 'planejar') return
     if (e.key === 'p') { e.preventDefault(); page = 'planejar'; return }
+    if (e.key === ',') { e.preventDefault(); openSettings('aparencia'); return }
     if (e.key === '/') { e.preventDefault(); inboxInput?.focus(); return }
     if (e.key === 'n') { e.preventDefault(); if (page === 'habitos') openHabit(null); else if (page === 'livros') openBook(null); else if (page === 'links') openLink(null); else openTask(null); return }
     const target = NAV.find((n) => n.key === e.key)
@@ -140,6 +142,7 @@
   const baseTitle = document.title
   const openReminder = (r: Reminder) => {
     alerts = alerts.filter((a) => a.key !== r.key)
+    if (settings) closeSettings()
     if (r.kind === 'task') openTask(r.id); else if (r.kind === 'plan') page = 'planejar'; else openHabit(r.id)
   }
   function checkReminders() {
@@ -186,11 +189,18 @@
     <div class="statusbar console">
       <span class="state" class:off={lostConnection}><span class="dot"></span>{lostConnection ? 'celular: sem resposta' : 'celular: conectado'}  ·  {view.status.browser}  ·  v{view.status.version}</span>
       <span class="actions">
-        <button class="cmd" onclick={() => (backupOpen = true)}>[backup]</button>
-        <button class="cmd" onclick={() => (settingsOpen = true)}>[ajustes]</button>
+        {#if settings}
+          <button class="cmd" title="Voltar (Esc)" onclick={closeSettings}>[← voltar]</button>
+        {:else}
+          <button class="cmd" onclick={() => openSettings('backup')}>[backup]</button>
+          <button class="cmd" title="Ajustes (,)" onclick={() => openSettings('aparencia')}>[ajustes]</button>
+        {/if}
       </span>
     </div>
     <div class="body">
+      {#if settings}
+        <Settings {prefs} bind:page={settings} onAgenda={refresh} onData={refresh} onClose={closeSettings} onChanged={(p) => (prefs = p)} />
+      {:else}
       <nav class="panorama" aria-label="Módulos">
         {#each NAV as n (n.id)}
           <button aria-current={page === n.id ? 'page' : undefined} onclick={() => (page = n.id)}>{n.label}<kbd>{n.key}</kbd></button>
@@ -202,7 +212,7 @@
           <div class="dayline">
             <span class="date">{longDate(today)}</span>
             {#if copyLate}
-              <button class="cmd late" onclick={() => (backupOpen = true)}>{copyLate.days === null ? 'nenhuma cópia dos dados ainda' : `sem cópia dos dados há ${copyLate.days} dias`}  [backup]</button>
+              <button class="cmd late" onclick={() => openSettings('backup')}>{copyLate.days === null ? 'nenhuma cópia dos dados ainda' : `sem cópia dos dados há ${copyLate.days} dias`}  [backup]</button>
             {/if}
             <span class="console">[/] captura  ·  [n] novo item</span>
           </div>
@@ -250,9 +260,9 @@
         {/key}
       {/if}
       </div>
+      {/if}
     </div>
   </div>
-  {#if backupOpen}<Backup onClose={() => { backupOpen = false; checkBackup() }} onChanged={refresh} />{/if}
   {#if alerts.length}
     <div class="alerts" role="status" aria-live="polite">
       {#each alerts as r (r.key)}
@@ -268,5 +278,4 @@
       {/each}
     </div>
   {/if}
-  {#if settingsOpen}<Settings {prefs} onAgenda={refresh} onClose={() => (settingsOpen = false)} onChanged={(p) => (prefs = p)} />{/if}
 {/if}

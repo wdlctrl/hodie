@@ -186,15 +186,20 @@ private fun AgendaRow(e: AgendaEvent) {
 fun AgendaCalendarsSection(app: HodieApp) {
     val scope = rememberCoroutineScope()
     val hidden by app.agenda.hidden.collectAsStateWithLifecycle()
-    val calendars by produceState<List<CalendarInfo>?>(null, hidden) {
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ } // voltou das permissões do android
+    val calendars by produceState<List<CalendarInfo>?>(null, hidden, tick) {
         value = withContext(Dispatchers.IO) { app.agenda.calendars() }
     }
     val list = calendars ?: return
-    Column(Modifier.padding(top = 36.dp)) {
-        SectionTitle("agenda · calendários")
-        Hairline(Modifier.padding(top = 6.dp))
+    Column(Modifier.padding(top = 20.dp)) {
+        Text(
+            "os marcados aparecem na hoje e no painel. só leitura; eventos recusados ficam de fora.",
+            fontSize = 14.sp, color = Pal.muted, lineHeight = 20.sp, modifier = Modifier.padding(bottom = 20.dp),
+        )
+        Hairline()
         if (list.isEmpty()) {
-            Text("sem acesso ao calendário. permita na hoje, em [permitir].", fontSize = 13.sp, color = Pal.muted, modifier = Modifier.padding(top = 10.dp))
+            CalendarAccess { tick++ }
             return@Column
         }
         for (c in list) {
@@ -215,6 +220,22 @@ fun AgendaCalendarsSection(app: HodieApp) {
             }
             Hairline()
         }
-        Text("só leitura. eventos recusados ficam de fora.", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+/** Sem calendários na lista: ou falta a permissão, que dá para pedir aqui mesmo, ou não há nenhum. */
+@Composable
+private fun CalendarAccess(onChanged: () -> Unit) {
+    val context = LocalContext.current
+    var asked by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked = true; onChanged() }
+    if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        Text("nenhum calendário neste aparelho.", fontSize = 14.sp, color = Pal.muted, modifier = Modifier.padding(top = 12.dp))
+        return
+    }
+    Text("o app ainda não pode ler o calendário do aparelho.", fontSize = 14.sp, color = Pal.muted, modifier = Modifier.padding(top = 12.dp))
+    ConsoleButton("[permitir]", Pal.accentLight, onClickLabel = "Permitir ler o calendário") { ask.launch(Manifest.permission.READ_CALENDAR) }
+    if (asked) ConsoleButton("[abrir ajustes do android]", onClickLabel = "Abrir as permissões do app") {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
     }
 }

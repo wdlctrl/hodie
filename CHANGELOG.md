@@ -4,7 +4,13 @@
 
 **Painel**
 - O conteúdo usa mais da tela em monitores largos: até 1800px, antes 1320px. O campo de captura também ficou mais largo.
-- Sem o aviso de "conexão não é particular": Painel e backup › [Salvar certificado] gera um certificado para instalar uma vez em cada PC. Só vale para endereços de rede local, e continua valendo quando o IP do celular muda. Nesta atualização o certificado do painel é trocado: quem já tinha aceitado o antigo confere e aceita de novo, ou instala o novo.
+- Sem o aviso de "conexão não é particular": Ajustes › painel › [salvar certificado] gera um certificado para instalar uma vez em cada PC. Só vale para endereços de rede local, e continua valendo quando o IP do celular muda. Nesta atualização o certificado do painel é trocado: quem já tinha aceitado o antigo confere e aceita de novo, ou instala o novo.
+
+**Ajustes**
+- As categorias ficam na mesma fila dos módulos, que desliza para o lado: a atual grande, as outras em cinza. No app: aparência, calendários, blocos, hábitos, backup, segurança e painel.
+- A tela do painel segue o visual do resto do app, e dá para permitir o calendário direto em Ajustes › calendários.
+- No painel, backup, importação e ajustes saem das janelas e viram uma tela só, com a mesma fila. A tecla `,` abre e Esc volta.
+- No painel, blocos de estudo também escolhem o contexto, como no app.
 
 ## 202612.2 — 22/12/2026
 

@@ -7,7 +7,7 @@
     { id: 'routine', label: 'rotina', note: 'só aparece na linha do dia, em cinza.' },
     { id: 'work', label: 'execução', note: 'mostra as tarefas do contexto e as metas de contagem.' },
     { id: 'study', label: 'estudo', note: 'mostra o que você está lendo e o próximo passo dos projetos e áreas do contexto.' },
-    { id: 'plan', label: 'planejar', note: 'a hora de planejar o dia (o modo planejar vem na próxima etapa).' },
+    { id: 'plan', label: 'planejar', note: 'a hora de planejar o dia: o celular avisa no início e abre o planejar.' },
   ]
   const GROUPS: { title: string; kinds: BlockKind[] }[] = [
     { title: 'execução', kinds: ['work'] },
@@ -63,7 +63,7 @@
 <p class="muted small">cada evento da agenda vira um bloco pelo nome. o que não estiver marcado fica como rotina, só na linha do dia. vale para o app e para o painel.</p>
 {#if error}<p class="error small" role="alert">{error}</p>{/if}
 {#if settings && !settings.permission}
-  <p class="muted small">o celular ainda não pode ler o calendário. abra a hoje no app e toque em [permitir].</p>
+  <p class="muted small">o celular ainda não pode ler o calendário. no app, abra ajustes › calendários e toque em [permitir].</p>
 {:else if settings}
   {#if !settings.rules.length}<p class="muted small">nenhum evento com hora nas últimas 4 semanas.</p>{/if}
   <div class="rules">
@@ -86,8 +86,8 @@
                 {/each}
               </div>
               <p class="muted small">{KINDS.find((k) => k.id === r.kind)!.note}</p>
-              {#if r.kind === 'work'}
-                <span class="console">contexto  ·  tarefas com esta tag</span>
+              {#if r.kind === 'work' || r.kind === 'study'}
+                <span class="console">contexto  ·  {r.kind === 'work' ? 'tarefas com esta tag' : 'sem escolha, vale a #estudos'}</span>
                 <div class="chips">
                   {#each tags as t (t.id)}
                     <button class="chip" aria-pressed={r.tag?.id === t.id}
@@ -96,6 +96,8 @@
                     <p class="muted small">nenhuma tag ainda. crie uma numa tarefa (ex.: #gng).</p>
                   {/each}
                 </div>
+              {/if}
+              {#if r.kind === 'work'}
                 <span class="console">metas  ·  contagem por bloco</span>
                 {#each r.goals as g, i (g.id)}
                   <div class="goalrow">

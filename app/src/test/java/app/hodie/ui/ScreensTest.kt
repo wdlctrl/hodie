@@ -181,6 +181,7 @@ class ScreensTest {
 
     @Test fun chave_de_recuperacao_so_vale_depois_de_confirmada() {
         tap("[ajustes]")
+        tap("segurança")
         tap("[gerar chave]")
         val key = hasText("AGE-SECRET-KEY", substring = true)
         see(key)
@@ -205,6 +206,7 @@ class ScreensTest {
         FakeDocuments.install(tmp.root)
         io { app.db.settings().put(Setting(Setting.AUTO_BACKUP_DIR, FakeDocuments.TREE)) }
         tap("[ajustes]")
+        tap("backup")
         see("Backups/hodie")
         tap("[fazer agora]")
         see(hasText("1 de 7 guardadas", substring = true))
@@ -213,6 +215,22 @@ class ScreensTest {
         tap("[desligar]")
         see("desligado")
         assertEquals(1, tmp.root.list()!!.size) // desligar não apaga as cópias
+    }
+
+    @Test fun categorias_dos_ajustes_em_fila() {
+        io { app.habits.create(HabitInput("Leitura")) }
+        tap("[ajustes]")
+        see("COR DE DESTAQUE")
+        val tab = { name: String -> hasText(name) and hasClickAction() and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
+        tap(tab("hábitos"))
+        tap("Leitura")
+        see("[oculto]")
+        tap(tab("blocos"))
+        see(hasText("sem acesso ao calendário", substring = true))
+        tap(tab("painel"))
+        see("[ligar]"); see("[salvar certificado]")
+        tap("[← voltar]") // trocar de categoria não empilha: volta direto
+        see("[ajustes]")
     }
 
     // ---- Pedidos dos widgets ----

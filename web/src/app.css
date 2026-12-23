@@ -357,12 +357,27 @@ input:not([type=checkbox]), select, textarea { background: var(--field); border-
 
 /* ajustes */
 .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.78); }
-.dialog.settings { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(640px, calc(100% - 32px)); }
-.dialog.settings .display { font-size: 48px; }
+/* ajustes: as categorias na mesma fila dos módulos */
+main.setpage { gap: 32px; }
+.setpage > *, .keep { max-width: 760px; width: 100%; }
+.setpage section { display: flex; flex-direction: column; gap: 10px; }
+.setpage p { margin: 0; }
+.setpage h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.setpage .phoneonly { font-size: 12px; color: var(--box); }
+.keep { display: flex; flex-direction: column; gap: 32px; }
+.keep[hidden] { display: none; }
+.setrow { display: flex; align-items: center; gap: 16px; min-height: 50px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.setrow .cmd, .calrow .console { white-space: nowrap; }
+.setrow .calname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.setrow .calname small { color: var(--faint); font-size: 12px; }
+label.cmd { position: relative; cursor: pointer; }
+label.cmd:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* invisível, mas alcançável pelo teclado e pelo leitor de tela */
+input.vh:not([type=checkbox]) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; overflow: hidden; }
 .swatches { display: flex; gap: 28px; flex-wrap: wrap; padding: 14px 0; }
 .swatch { display: flex; flex-direction: column; align-items: center; gap: 10px; background: none; border: 0; padding: 0; }
-.swatch .dot { width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 0 0 3px var(--panel); }
-.swatch[aria-checked=true] .dot { box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px var(--text); }
+.swatch .dot { width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg); }
+.swatch[aria-checked=true] .dot { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--text); }
 .swatch[aria-checked=true] .console { color: var(--text); }
 
 @media (max-width: 760px) {
@@ -494,6 +509,8 @@ input:not([type=checkbox]), select, textarea { background: var(--field); border-
 .rulerow { display: flex; align-items: center; gap: 12px; min-height: 50px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 6px 0; text-align: left; color: inherit; cursor: pointer; }
 .rulerow .rname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
 .rulerow .rname small { font: 400 10px var(--mono); letter-spacing: 0.04em; color: var(--faint); text-transform: uppercase; }
+/* .routine também é a linha de rotina do planejar: aqui volta ao normal */
+.rulerow.routine { margin: 0; padding: 6px 0; font: inherit; letter-spacing: normal; text-transform: none; }
 .rulerow.routine .rname > span { color: var(--muted); }
 .rulerow .console { color: var(--accent-light); text-transform: uppercase; }
 .rulerow.routine .console { color: var(--box); }
