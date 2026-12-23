@@ -2,6 +2,11 @@
 
 ## Próxima versão
 
+**Trava do app**
+- Em Ajustes › segurança, o app pode pedir a digital, o rosto ou o PIN do celular ao abrir: na hora ou depois de 1, 5 ou 15 minutos fora. O que estava na tela continua lá depois de destravar.
+- Com a trava ligada, a lista de recentes não mostra a tela do app. No Android 11 e 12, isso também bloqueia capturas de tela.
+- Widgets, notificações, o "Compartilhar" e os navegadores já autorizados continuam funcionando sem destravar. Autorizar um navegador novo ou uma restauração exige destravar.
+
 **Ícone**
 - Ícone novo: um H de duas hastes com o ponto do destaque no lugar da barra, na mesma família do akoue e do syno. Vale para o app, o ícone temático, as notificações e o painel.
 

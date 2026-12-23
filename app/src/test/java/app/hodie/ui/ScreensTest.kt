@@ -272,6 +272,53 @@ class ScreensTest {
         see("[ajustes]")
     }
 
+    // ---- Trava do app ----
+
+    private fun outAndBack() {
+        ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+    }
+
+    @Test fun trava_cobre_o_app_e_devolve_o_formulario_como_estava() {
+        shadowOf(app.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true)
+        var answer = true
+        var asked = 0
+        app.lock.authenticator = { _, _, done -> asked++; done(answer) }
+        tap("[ajustes]")
+        tap("segurança")
+        tap("[ligar trava]")
+        see("pede biometria ou pin")
+        tap("na hora")
+        tap("[← voltar]")
+        tap("tasks")
+        tapLabel("Nova tarefa")
+        type("Título", "Rascunho")
+
+        answer = false
+        asked = 0
+        outAndBack()
+        see("[desbloquear]")
+        ui.waitUntil("pede sozinho", 10_000) { asked == 1 }
+        // Pedidos de fora esperam: nem navegador autorizado, nem tela aberta.
+        app.pairing.start("Firefox")
+        ui.waitForIdle()
+        assertEquals(0, ui.onAllNodesWithText("Autorizar", substring = true).fetchSemanticsNodes().size)
+        System.getenv("SHOT_LOCK")?.let { shotDialog(it) }
+
+        answer = true
+        tap("[desbloquear]")
+        gone("[desbloquear]")
+        see(hasText("Rascunho") and hasSetTextAction())
+        see("Autorizar")
+    }
+
+    private fun shotDialog(path: String) = ui.runOnUiThread {
+        val v = ShadowDialog.getLatestDialog().window!!.decorView
+        val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(b))
+        java.io.File(path).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     // ---- Pedidos dos widgets ----
 
     /** No Robolectric, um diálogo com campo de texto nunca fica ocioso para o Compose: aqui só se confere que ele abre. */

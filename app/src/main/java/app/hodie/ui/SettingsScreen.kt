@@ -64,6 +64,7 @@ fun SettingsScreen(app: HodieApp, page: SettingsPage, nav: Nav) {
                     SettingsPage.Habits -> HiddenHabitsSection(app)
                     SettingsPage.Backup -> BackupSection(app)
                     SettingsPage.Security -> {
+                        AppLockSection(app)
                         RecoveryKeySection(app)
                         DatabaseCipherSection(app)
                     }

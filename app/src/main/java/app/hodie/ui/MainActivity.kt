@@ -3,6 +3,7 @@ package app.hodie.ui
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -34,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -54,6 +57,8 @@ import app.hodie.HodieApp
 
 class MainActivity : ComponentActivity() {
 
+    private var pendingOpen by mutableStateOf<String?>(null)
+
     private val askNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -68,9 +73,46 @@ class MainActivity : ComponentActivity() {
             // Ler o fluxo aqui dentro (e não num SideEffect) faz a troca de cor redesenhar o app na hora.
             LaunchedEffect(Unit) { app.ui.prefs.collect { Accent.current = Accent.byId(it.accent) } }
             AppTheme {
-                Surface(Modifier.fillMaxSize(), color = Pal.bg) { AppRoot(app) }
+                Surface(Modifier.fillMaxSize(), color = Pal.bg) { Locked(app) }
             }
         }
+    }
+
+    /** O app por baixo da trava. Travado desde a abertura, nem chega a montar as telas. */
+    @Composable
+    private fun Locked(app: HodieApp) {
+        val locked = app.lock.locked
+        val opened = remember { booleanArrayOf(false) }
+        if (!locked) opened[0] = true
+        LaunchedEffect(app.lock.enabled) { hideFromRecents(app.lock.enabled) }
+        // O pedido de fora (notificação, widget) espera destravar: a captura abriria o teclado por baixo.
+        val asked = pendingOpen
+        LaunchedEffect(asked, locked) {
+            if (asked != null && !locked) { app.openRequest.value = asked; pendingOpen = null }
+        }
+        if (opened[0]) AppRoot(app)
+        if (locked) {
+            Box(Modifier.fillMaxSize().background(Pal.bg)) // cobre já neste quadro, antes da janela da trava
+            LockScreen(app.lock)
+        }
+    }
+
+    /** Com a trava ligada, a miniatura dos recentes não mostra a tela. */
+    private fun hideFromRecents(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!on)
+        // Antes do Android 13 só existe a opção que também bloqueia capturas de tela.
+        else if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onStart() {
+        (application as HodieApp).lock.enter()
+        super.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) (application as HodieApp).lock.leave()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -78,10 +120,10 @@ class MainActivity : ComponentActivity() {
         takeOpen(intent)
     }
 
-    /** Notificação do planejar e widgets: o pedido de tela vai para o AppRoot. */
+    /** Notificação do planejar e widgets: o pedido de tela vai para o AppRoot quando a trava deixar. */
     private fun takeOpen(intent: android.content.Intent?) {
         val what = intent?.getStringExtra(app.hodie.reminders.Reminders.EXTRA_OPEN) ?: return
-        (application as HodieApp).openRequest.value = what
+        pendingOpen = what
         intent.removeExtra(app.hodie.reminders.Reminders.EXTRA_OPEN)
     }
 }
@@ -153,7 +195,8 @@ fun AppRoot(app: HodieApp) {
             }
         }
     }
-    PanelRequests(app)
+    // Travado, ninguém autoriza navegador nem restauração.
+    if (!app.lock.locked) PanelRequests(app)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val habitActions = remember { HabitActions(app, scope) }
     habitActions.Dialog()

@@ -25,6 +25,9 @@ class HodieApp : Application() {
     /** Banco cifrado no aparelho (Ajustes › segurança). */
     lateinit var security: app.hodie.data.db.DbSecurity
         private set
+    /** Trava do app (Ajustes › segurança). */
+    lateinit var lock: app.hodie.security.AppLock
+        private set
     /** Certificado do painel em HTTPS. */
     lateinit var panelTls: app.hodie.security.PanelTls
         private set
@@ -79,6 +82,7 @@ class HodieApp : Application() {
         val jvmTest = android.os.Build.FINGERPRINT == "robolectric"
         val box = if (jvmTest) app.hodie.security.MemoryBox() else app.hodie.security.KeystoreBox()
         security = app.hodie.data.db.DbSecurity.forApp(this, box, if (jvmTest) null else app.hodie.data.db.SqlCipherConverter())
+        lock = app.hodie.security.AppLock.forApp(this)
         panelTls = app.hodie.security.PanelTls(File(noBackupFilesDir, "panel-tls.bin"), box)
         val opening = android.os.SystemClock.elapsedRealtime()
         db = AppDatabase.build(this, security.prepare())

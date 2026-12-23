@@ -134,7 +134,7 @@ fun RecoveryKeySection(app: HodieApp) {
         draft = null; check = ""; confirmOff = false
     }
 
-    Column(Modifier.padding(top = 28.dp)) {
+    Column(Modifier.padding(top = 36.dp)) {
         SectionTitle("chave de recuperação")
         Hairline(Modifier.padding(top = 6.dp))
         val d = draft
