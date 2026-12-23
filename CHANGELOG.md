@@ -1,6 +1,6 @@
 # Changelog
 
-## Próxima versão
+## 202612.4 — 23/12/2026
 
 **Trava do app**
 - Em Ajustes › segurança, o app pode pedir a digital, o rosto ou o PIN do celular ao abrir: na hora ou depois de 1, 5 ou 15 minutos fora. O que estava na tela continua lá depois de destravar.
