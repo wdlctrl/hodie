@@ -21,7 +21,8 @@ import javax.net.ssl.SSLSocket
  * aceita a conexão cifrada em [port] e passa os bytes para a porta interna, nos dois sentidos.
  */
 class TlsProxy(
-    private val ssl: SSLContext,
+    /** TLS para o IP em que a conexão chegou: o certificado acompanha a troca de rede. */
+    private val ssl: (InetAddress) -> SSLContext,
     private val port: Int,
     private val targetPort: () -> Int,
     private val bind: InetAddress = InetAddress.getByName("0.0.0.0"),
@@ -41,24 +42,28 @@ class TlsProxy(
 
     fun start() {
         check(server == null) { "já ligado" }
-        val s = ssl.serverSocketFactory.createServerSocket(port, BACKLOG, bind)
+        val s = ServerSocket(port, BACKLOG, bind)
         server = s
         Thread({ acceptLoop(s) }, "tls-proxy-accept").apply { isDaemon = true }.start()
     }
 
     private fun acceptLoop(s: ServerSocket) {
         while (!s.isClosed) {
-            val client = try { s.accept() as SSLSocket } catch (_: SocketException) { break } catch (_: Exception) { continue }
+            val client = try { s.accept() } catch (_: SocketException) { break } catch (_: Exception) { continue }
             if (open.size >= MAX_CONNECTIONS * 2) { client.closeQuietly(); continue }
             open += client
             workers.execute { serve(client) }
         }
     }
 
-    private fun serve(client: SSLSocket) {
+    private fun serve(plain: Socket) {
+        var tls: Socket? = null
         var backend: Socket? = null
         try {
-            client.soTimeout = HANDSHAKE_TIMEOUT_MS
+            plain.soTimeout = HANDSHAKE_TIMEOUT_MS
+            val factory = ssl(plain.localAddress).socketFactory
+            val client = (factory.createSocket(plain, null, plain.port, true) as SSLSocket).also { tls = it; open += it }
+            client.useClientMode = false
             client.startHandshake()
             client.soTimeout = 0 // o CIO fecha a conexão parada; aí este lado fecha junto
             client.tcpNoDelay = true
@@ -72,7 +77,8 @@ class TlsProxy(
             // handshake recusado (o navegador ainda não aceitou o certificado), conexão caída…
             onError(e)
         } finally {
-            closeBoth(client, backend)
+            tls?.let { closeBoth(it, backend) } // antes do socket de baixo, para avisar o fim ao navegador
+            closeBoth(plain, null)
         }
     }
 

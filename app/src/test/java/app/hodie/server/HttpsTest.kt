@@ -51,12 +51,12 @@ class HttpsTest {
         return s.localPort
     }
 
-    private fun proxy(target: Int) = TlsProxy(tls.sslContext(), 0, { target }, InetAddress.getLoopbackAddress())
+    private fun proxy(target: Int) = TlsProxy(tls::sslContext, 0, { target }, InetAddress.getLoopbackAddress())
         .also { it.start(); closeables += it }
 
-    /** Cliente que confia só no certificado do painel (como depois de aceitar no navegador). */
+    /** Cliente que confia só na autoridade do painel (como depois de instalar no PC). */
     private fun trustingClient(): SSLContext {
-        val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null); setCertificateEntry("painel", tls.identity().cert) }
+        val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null); setCertificateEntry("painel", tls.authority().cert) }
         val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(ks) }
         return SSLContext.getInstance("TLS").apply { init(null, tmf.trustManagers, null) }
     }
@@ -81,7 +81,7 @@ class HttpsTest {
         val p = proxy(echoBackend())
         try {
             (SSLContext.getDefault().socketFactory.createSocket("127.0.0.1", p.localPort) as SSLSocket).use { it.startHandshake() }
-            fail("o certificado autoassinado não deveria ser aceito sem conferir")
+            fail("o certificado não deveria ser aceito sem conferir")
         } catch (_: javax.net.ssl.SSLException) {
         }
         (trustingClient().socketFactory.createSocket("127.0.0.1", p.localPort) as SSLSocket).use { s ->

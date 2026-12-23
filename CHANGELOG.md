@@ -4,6 +4,7 @@
 
 **Painel**
 - O conteúdo usa mais da tela em monitores largos: até 1800px, antes 1320px. O campo de captura também ficou mais largo.
+- Sem o aviso de "conexão não é particular": Painel e backup › [Salvar certificado] gera um certificado para instalar uma vez em cada PC. Só vale para endereços de rede local, e continua valendo quando o IP do celular muda. Nesta atualização o certificado do painel é trocado: quem já tinha aceitado o antigo confere e aceita de novo, ou instala o novo.
 
 ## 202612.2 — 22/12/2026
 

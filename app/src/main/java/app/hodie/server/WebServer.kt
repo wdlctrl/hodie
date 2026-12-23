@@ -53,6 +53,7 @@ import java.io.File
 import kotlinx.coroutines.launch
 import java.io.FileNotFoundException
 import java.io.OutputStream
+import java.net.InetAddress
 
 @Serializable data class PairStartResponse(val id: String, val code: String, val expiresAt: Long)
 @Serializable data class PairPollResponse(val status: String)
@@ -72,7 +73,8 @@ class WebServer(private val app: HodieApp, val port: Int = HTTPS_PORT, val httpP
     fun start() {
         if (engine != null) return
         try {
-            val ssl = app.panelTls.sslContext()
+            // Já deixa o certificado pronto, para a tela mostrar a impressão digital.
+            app.panelTls.identity(Network.localIpv4()?.let(InetAddress::getByName))
             val panel = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
                 panelModule(
                     pairing = app.pairing,
@@ -92,7 +94,7 @@ class WebServer(private val app: HodieApp, val port: Int = HTTPS_PORT, val httpP
                 )
             }.also { engine = it; it.start(wait = false) }
             val internalPort = runBlocking { panel.engine.resolvedConnectors().first().port }
-            proxy = TlsProxy(ssl, port, targetPort = { internalPort }, onError = { android.util.Log.d("hodie", "painel https: $it") })
+            proxy = TlsProxy(app.panelTls::sslContext, port, targetPort = { internalPort }, onError = { android.util.Log.d("hodie", "painel https: $it") })
                 .also { it.start() }
             redirect = embeddedServer(CIO, port = httpPort, host = "0.0.0.0") { redirectModule(port) }
                 .also { it.start(wait = false) }
