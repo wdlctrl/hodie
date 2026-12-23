@@ -64,7 +64,7 @@ main { flex: 1; min-width: 0; padding: 24px clamp(16px, 3vw, 40px) 32px; display
 footer { display: flex; gap: 20px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 10px clamp(16px, 3vw, 40px); font-size: 13px; color: var(--muted); background: var(--panel); }
 
 /* inbox */
-.inbox { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
+.inbox { display: flex; flex-direction: column; gap: 6px; max-width: 1100px; }
 .label { font-size: 13px; color: var(--muted); }
 .inbox .field { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px 4px 4px 14px; }
 .inbox .field input { border: 0; background: transparent; padding: 10px 0; outline: none; }
@@ -309,7 +309,7 @@ kbd { font: 400 11px var(--mono); border: 0; padding: 0; background: none; color
 .statusbar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .statusbar .off .dot { background: var(--late); }
 .statusbar .actions { display: flex; gap: 18px; }
-.body { flex-direction: column; width: 100%; max-width: 1320px; margin: 0 auto; box-sizing: border-box; }
+.body { flex-direction: column; width: 100%; max-width: 1800px; margin: 0 auto; box-sizing: border-box; }
 .panorama { display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap; width: auto; background: none; border: 0; padding: 18px clamp(16px, 3vw, 40px) 0; flex-direction: row; }
 .panorama button { background: none; border: 0; padding: 0; font: 200 34px/1.05 Inter, sans-serif; letter-spacing: -0.03em; color: var(--box); }
 .panorama button:hover { color: var(--muted); }

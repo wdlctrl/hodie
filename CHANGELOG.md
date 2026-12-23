@@ -1,5 +1,10 @@
 # Changelog
 
+## Próxima versão
+
+**Painel**
+- O conteúdo usa mais da tela em monitores largos: até 1800px, antes 1320px. O campo de captura também ficou mais largo.
+
 ## 202612.2 — 22/12/2026
 
 **Nome**
