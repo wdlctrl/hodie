@@ -1,5 +1,10 @@
 # Changelog
 
+## Próxima versão
+
+**Ícone**
+- Ícone novo: um H de duas hastes com o ponto do destaque no lugar da barra, na mesma família do akoue e do syno. Vale para o app, o ícone temático, as notificações e o painel.
+
 ## 202612.3 — 23/12/2026
 
 **Anexos**
