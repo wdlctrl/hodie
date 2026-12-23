@@ -1,6 +1,6 @@
 # Changelog
 
-## Próxima versão
+## 202612.3 — 23/12/2026
 
 **Anexos**
 - Tarefas, passos, projetos e áreas recebem arquivos de qualquer tipo, até 25 MB cada, pelo app ou pelo painel (dá para arrastar para a janela da tarefa). Um clipe na lista mostra quem tem anexo.
